@@ -68,6 +68,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -1249,8 +1250,12 @@ fun OneUiCollapsingLayout(
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
+    val configuration = LocalConfiguration.current
     val scope = rememberCoroutineScope()
-    val expandedExtraHeight = 160.dp
+    // One UI SESL AppBar proportion (~37% viewport total expanded height = 30% viewing area + 54dp bar)
+    val expandedExtraHeight = remember(configuration.screenHeightDp) {
+        (configuration.screenHeightDp.dp * 0.30f).coerceIn(210.dp, 265.dp)
+    }
     val maxCollapsePx = with(density) { expandedExtraHeight.toPx() }
     val collapsedOffsetPx = remember { Animatable(0f) }
 
@@ -1331,16 +1336,16 @@ fun OneUiCollapsingLayout(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
+                        .padding(start = 24.dp, end = 24.dp, top = 10.dp)
                         .alpha(extendedAlpha),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
                         text = extendedTitle,
-                        fontSize = 31.sp,
+                        fontSize = 36.sp,
                         fontWeight = FontWeight.Normal,
-                        letterSpacing = (-0.4).sp,
+                        letterSpacing = (-0.5).sp,
                         color = MaterialTheme.colorScheme.onBackground,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
