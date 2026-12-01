@@ -41,7 +41,7 @@ android {
     buildTypes {
         release {
             resValue "string", "app_name", "Mindful"
-            signingConfig signingConfigs.release
+            signingConfig (System.getenv("KEYSTORE_FILE") != null ? signingConfigs.release : null)
         }
 
         debug {

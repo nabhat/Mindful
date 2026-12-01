@@ -38,7 +38,7 @@ data class Wellbeing(
         private const val DEFAULT_SHORTS_TIME_SEC = 30 * 60
 
         /**
-         * Builds a [Wellbeing] object from a JSON string (typically from Flutter).
+         * Builds a [Wellbeing] object from a serialized JSON string.
          */
         fun fromJson(json: String): Wellbeing {
             val jsonObject = JSONObject(json)
