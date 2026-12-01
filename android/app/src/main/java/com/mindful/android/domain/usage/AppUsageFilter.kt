@@ -34,6 +34,8 @@ object AppUsageFilter {
         includeUnused: Boolean,
         query: String,
         reverse: Boolean = false,
+        guardedPackages: Set<String> = emptySet(),
+        onlyGuarded: Boolean = false,
     ): List<AppInfoItem> {
         val trimmedQuery = query.trim().lowercase()
         var filtered = apps.distinctBy { it.packageName }.filter { app ->
@@ -41,6 +43,10 @@ object AppUsageFilter {
                 app.name.lowercase().contains(trimmedQuery) ||
                 app.packageName.lowercase().contains(trimmedQuery)
             if (!matchesQuery) return@filter false
+
+            if (onlyGuarded) {
+                return@filter app.packageName in guardedPackages
+            }
 
             if (includeUnused) return@filter true
 

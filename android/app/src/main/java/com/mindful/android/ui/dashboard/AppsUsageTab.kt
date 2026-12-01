@@ -49,9 +49,12 @@ fun AppsUsageTab(
     state: DashboardUiState,
     parentalControls: ParentalControlsEntity = ParentalControlsEntity(),
     restrictionGroups: List<RestrictionGroupEntity> = emptyList(),
+    isAdminGranted: Boolean = true,
+    onRequestAdmin: () -> Unit = {},
     onSearchQueryChange: (String) -> Unit,
     onSortTypeChange: (UsageSortType) -> Unit,
     onToggleIncludeUnused: () -> Unit,
+    onToggleOnlyGuarded: () -> Unit = {},
     onSelectApp: (String?) -> Unit = {},
     onHardBlockAppDays: (appPackage: String, days: Int) -> Unit = { _, _ -> },
     onSaveAppLimits: (
@@ -78,6 +81,8 @@ fun AppsUsageTab(
             restriction = existing,
             restrictionGroups = restrictionGroups,
             parentalControls = parentalControls,
+            isAdminGranted = isAdminGranted,
+            onRequestAdmin = onRequestAdmin,
             onBack = { onSelectApp(null) },
             onHardBlockDays = { days -> onHardBlockAppDays(selectedPackage, days) },
             onSaveLimits = { timerSec, launchLimit, reminderType, canAccessInternet, activePeriodStart, activePeriodEnd ->
@@ -107,12 +112,18 @@ fun AppsUsageTab(
             placeholder = "Search installed apps...",
         )
 
+        val guardedCount = HardBlockPolicy.countGuardedApps(state.restrictions.values)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            FilterChip(
+                selected = state.onlyGuarded,
+                onClick = onToggleOnlyGuarded,
+                label = { Text("Guarded ($guardedCount)") },
+            )
             FilterChip(
                 selected = state.sortType == UsageSortType.SCREEN_USAGE,
                 onClick = { onSortTypeChange(UsageSortType.SCREEN_USAGE) },

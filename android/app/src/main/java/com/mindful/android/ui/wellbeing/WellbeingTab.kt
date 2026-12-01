@@ -35,16 +35,45 @@ import com.mindful.android.domain.parental.HardBlockPolicy
 import com.mindful.android.domain.parental.HardLockedSetting
 import com.mindful.android.domain.parental.InvincibleLockPolicy
 import com.mindful.android.enums.PlatformFeatures
+import com.mindful.android.ui.theme.HardBlockConfirmDialog
 import com.mindful.android.ui.theme.MindfulCard
 import com.mindful.android.ui.theme.MindfulPillBadge
+import com.mindful.android.ui.theme.MindfulSearchField
 import com.mindful.android.ui.theme.MindfulSegmentedTabs
 import com.mindful.android.ui.theme.MindfulTokens
 import com.mindful.android.utils.DateTimeUtils
+
+private sealed interface PendingWellbeingHardBlock {
+    val label: String
+    val days: Int
+
+    data class AddSite(val rawInput: String, override val days: Int) : PendingWellbeingHardBlock {
+        override val label: String = rawInput.trim()
+    }
+
+    data class LockExistingSite(val host: String, override val days: Int) : PendingWellbeingHardBlock {
+        override val label: String = host
+    }
+
+    data class LockNsfw(override val days: Int) : PendingWellbeingHardBlock {
+        override val label: String = "Adult / NSFW Website Filter"
+    }
+}
+
+private val QUICK_SITE_PRESETS = listOf(
+    "youtube.com",
+    "instagram.com",
+    "reddit.com",
+    "x.com",
+    "tiktok.com",
+)
 
 @Composable
 fun WellbeingTab(
     state: WellbeingUiState,
     parentalControls: ParentalControlsEntity = ParentalControlsEntity(),
+    isAdminGranted: Boolean = true,
+    onRequestAdmin: () -> Unit = {},
     onToggleFeature: (PlatformFeatures) -> Unit,
     onSetAllowedShortsTimeSec: (Int) -> Unit,
     onToggleBlockNsfwSites: () -> Unit,
@@ -57,6 +86,7 @@ fun WellbeingTab(
     var urlInput by remember { mutableStateOf("") }
     var hardBlockDays by remember { mutableIntStateOf(0) }
     var pendingNsfwHost by remember { mutableStateOf<String?>(null) }
+    var pendingHardBlock by remember { mutableStateOf<PendingWellbeingHardBlock?>(null) }
 
     Column(
         modifier = Modifier
@@ -87,20 +117,51 @@ fun WellbeingTab(
                 onUrlInputChange = { urlInput = it },
                 onSelectHardBlockDays = { hardBlockDays = it },
                 onToggleBlockNsfwSites = onToggleBlockNsfwSites,
-                onLockNsfwForDays = onLockNsfwForDays,
+                onLockNsfwForDays = { days ->
+                    pendingHardBlock = PendingWellbeingHardBlock.LockNsfw(days)
+                },
                 onAddNormalWebsite = {
-                    onAddWebsite(urlInput, false, hardBlockDays)
-                    urlInput = ""
+                    if (hardBlockDays > 0) {
+                        pendingHardBlock = PendingWellbeingHardBlock.AddSite(urlInput, hardBlockDays)
+                    } else {
+                        onAddWebsite(urlInput, false, 0)
+                        urlInput = ""
+                    }
                 },
                 onRequestAddNsfwWebsite = {
                     if (urlInput.isNotBlank()) {
                         pendingNsfwHost = urlInput
                     }
                 },
-                onLockWebsiteForDays = onLockWebsiteForDays,
+                onLockWebsiteForDays = { host, days ->
+                    pendingHardBlock = PendingWellbeingHardBlock.LockExistingSite(host, days)
+                },
                 onRemoveBlockedWebsite = onRemoveBlockedWebsite,
             )
         }
+    }
+
+    pendingHardBlock?.let { action ->
+        HardBlockConfirmDialog(
+            targetLabel = action.label,
+            days = action.days,
+            isAdminGranted = isAdminGranted,
+            onRequestAdmin = onRequestAdmin,
+            onConfirm = {
+                when (action) {
+                    is PendingWellbeingHardBlock.AddSite -> {
+                        onAddWebsite(action.rawInput, false, action.days)
+                        urlInput = ""
+                    }
+                    is PendingWellbeingHardBlock.LockExistingSite ->
+                        onLockWebsiteForDays(action.host, action.days)
+                    is PendingWellbeingHardBlock.LockNsfw ->
+                        onLockNsfwForDays(action.days)
+                }
+                pendingHardBlock = null
+            },
+            onDismiss = { pendingHardBlock = null },
+        )
     }
 
     pendingNsfwHost?.let { candidate ->
@@ -239,8 +300,21 @@ private fun WebsitesBlockingSection(
     onLockWebsiteForDays: (host: String, days: Int) -> Unit,
     onRemoveBlockedWebsite: (String) -> Unit,
 ) {
+    var siteSearchQuery by remember { mutableStateOf("") }
     val isNsfwHardLocked = HardBlockPolicy.isActive(state.wellbeing.nsfwHardBlockUntilMs)
     val nsfwSwitchDisabled = state.wellbeing.blockNsfwSites && (isNsfwHardLocked || isWebsiteSettingsLocked)
+    val availablePresets = remember(state.wellbeing.blockedWebsites) {
+        val blockedSet = state.wellbeing.blockedWebsites.toSet()
+        QUICK_SITE_PRESETS.filter { it !in blockedSet }
+    }
+    val filteredWebsites = remember(state.wellbeing.blockedWebsites, siteSearchQuery) {
+        val q = siteSearchQuery.trim().lowercase()
+        if (q.isEmpty()) {
+            state.wellbeing.blockedWebsites
+        } else {
+            state.wellbeing.blockedWebsites.filter { it.lowercase().contains(q) }
+        }
+    }
 
     if (isWebsiteSettingsLocked) {
         MindfulPillBadge(
@@ -299,6 +373,27 @@ private fun WebsitesBlockingSection(
         modifier = Modifier.fillMaxWidth(),
     )
 
+    if (availablePresets.isNotEmpty()) {
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Quick fill:",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            availablePresets.forEach { preset ->
+                FilterChip(
+                    selected = urlInput.equals(preset, ignoreCase = true),
+                    onClick = { onUrlInputChange(preset) },
+                    label = { Text(preset) },
+                )
+            }
+        }
+    }
+
     Text("Hard Block Duration (optional)", style = MaterialTheme.typography.labelMedium)
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -345,6 +440,13 @@ private fun WebsitesBlockingSection(
         text = "Blocked Websites (${state.wellbeing.blockedWebsites.size})",
         style = MaterialTheme.typography.titleSmall,
     )
+    if (isWebsiteSettingsLocked && state.wellbeing.blockedWebsites.isNotEmpty()) {
+        Text(
+            text = "Removal is locked across all sites while Website Blocker Settings Hard-Lock is active.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     if (state.wellbeing.blockedWebsites.isEmpty()) {
         Text(
             text = "No custom blocked websites.",
@@ -352,7 +454,19 @@ private fun WebsitesBlockingSection(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     } else {
-        state.wellbeing.blockedWebsites.forEach { host ->
+        MindfulSearchField(
+            query = siteSearchQuery,
+            onQueryChange = { siteSearchQuery = it },
+            placeholder = "Filter blocked websites...",
+        )
+        if (filteredWebsites.isEmpty()) {
+            Text(
+                text = "No blocked websites match \"$siteSearchQuery\".",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        filteredWebsites.forEach { host ->
             val hostUntil = state.wellbeing.siteHardBlockUntilMs[host] ?: 0L
             val hostLocked = HardBlockPolicy.isActive(hostUntil)
             val removalBlocked = hostLocked || isWebsiteSettingsLocked

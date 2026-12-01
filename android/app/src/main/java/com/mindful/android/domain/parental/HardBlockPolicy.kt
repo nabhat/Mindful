@@ -19,6 +19,17 @@ enum class HardLockedSetting(val key: String, val label: String) {
     PARENTAL_CONTROLS("parental_controls", "Protected Access & Invincible"),
 }
 
+data class ActiveGuardsSummary(
+    val guardedAppsCount: Int,
+    val appHardBlockCount: Int,
+    val siteHardBlockCount: Int,
+    val blockedWebsitesCount: Int,
+    val nsfwHardLocked: Boolean,
+    val lockedSettingsCount: Int,
+    val totalGuards: Int,
+    val totalHardLocks: Int,
+)
+
 /**
  * Pure policy helpers for Regain-style X-day non-shortenable hard blocks.
  */
@@ -83,6 +94,32 @@ object HardBlockPolicy {
         restrictions: List<AppRestrictionEntity>,
         nowMs: Long = System.currentTimeMillis(),
     ): Boolean = computeMaxHardBlockUntilMs(controls, wellbeing, restrictions) > nowMs
+
+    fun summarizeActiveGuards(
+        controls: ParentalControlsEntity,
+        wellbeing: WellbeingEntity,
+        restrictions: Collection<AppRestrictionEntity>,
+        nowMs: Long = System.currentTimeMillis(),
+    ): ActiveGuardsSummary {
+        val guardedApps = countGuardedApps(restrictions, nowMs)
+        val appHardBlocks = restrictions.count { isActive(it.hardBlockUntilMs, nowMs) }
+        val activeLockedHosts = wellbeing.siteHardBlockUntilMs.entries.count { (host, until) ->
+            host in wellbeing.blockedWebsites && isActive(until, nowMs)
+        }
+        val nsfwLocked = isActive(wellbeing.nsfwHardBlockUntilMs, nowMs)
+        val nsfwActive = wellbeing.blockNsfwSites || nsfwLocked
+        val lockedSettings = controls.hardLockedSettings.values.count { isActive(it, nowMs) }
+        return ActiveGuardsSummary(
+            guardedAppsCount = guardedApps,
+            appHardBlockCount = appHardBlocks,
+            siteHardBlockCount = activeLockedHosts,
+            blockedWebsitesCount = wellbeing.blockedWebsites.size,
+            nsfwHardLocked = nsfwLocked,
+            lockedSettingsCount = lockedSettings,
+            totalGuards = guardedApps + wellbeing.blockedWebsites.size + (if (nsfwActive) 1 else 0) + lockedSettings,
+            totalHardLocks = appHardBlocks + activeLockedHosts + (if (nsfwLocked) 1 else 0) + lockedSettings,
+        )
+    }
 
     fun canDisableDeviceAdmin(
         controls: ParentalControlsEntity,

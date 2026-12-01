@@ -22,6 +22,8 @@ fun RoutinesTab(
     notificationsState: NotificationsUiState,
     installedApps: List<AppInfoItem>,
     parentalControls: ParentalControlsEntity = ParentalControlsEntity(),
+    isAdminGranted: Boolean = true,
+    onRequestAdmin: () -> Unit = {},
     onToggleFeature: (PlatformFeatures) -> Unit,
     onSetAllowedShortsTimeSec: (Int) -> Unit,
     onToggleBlockNsfwSites: () -> Unit,
@@ -58,6 +60,8 @@ fun RoutinesTab(
             0 -> WellbeingTab(
                 state = wellbeingState,
                 parentalControls = parentalControls,
+                isAdminGranted = isAdminGranted,
+                onRequestAdmin = onRequestAdmin,
                 onToggleFeature = onToggleFeature,
                 onSetAllowedShortsTimeSec = onSetAllowedShortsTimeSec,
                 onToggleBlockNsfwSites = onToggleBlockNsfwSites,

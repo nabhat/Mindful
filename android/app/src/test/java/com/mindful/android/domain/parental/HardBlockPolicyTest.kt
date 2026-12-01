@@ -351,4 +351,39 @@ class HardBlockPolicyTest {
         assertFalse(HardBlockPolicy.isAppGuarded(restrictions[3], baseNowMs))
         assertEquals(2, HardBlockPolicy.countGuardedApps(restrictions, baseNowMs))
     }
+
+    @Test
+    fun summarizeActiveGuards_aggregatesAppWebsiteNsfwAndSettingLocks() {
+        val controls = ParentalControlsEntity(
+            hardLockedSettings = mapOf(
+                HardLockedSetting.WEBSITE_BLOCKING.name to baseNowMs + 2 * AppConstants.ONE_DAY_IN_MS,
+                HardLockedSetting.BEDTIME_SCHEDULE.name to baseNowMs - 500L, // expired
+            ),
+        )
+        val wellbeing = WellbeingEntity(
+            blockedWebsites = listOf("reddit.com", "news.ycombinator.com"),
+            siteHardBlockUntilMs = mapOf("reddit.com" to baseNowMs + 4 * AppConstants.ONE_DAY_IN_MS),
+            blockNsfwSites = true,
+            nsfwHardBlockUntilMs = baseNowMs + 3 * AppConstants.ONE_DAY_IN_MS,
+        )
+        val restrictions = listOf(
+            AppRestrictionEntity(
+                appPackage = "com.instagram",
+                hardBlockUntilMs = baseNowMs + AppConstants.ONE_DAY_IN_MS,
+            ),
+            AppRestrictionEntity(appPackage = "com.youtube", timerSec = 900),
+        )
+
+        val summary = HardBlockPolicy.summarizeActiveGuards(controls, wellbeing, restrictions, baseNowMs)
+        assertEquals(2, summary.guardedAppsCount)
+        assertEquals(1, summary.appHardBlockCount)
+        assertEquals(1, summary.siteHardBlockCount)
+        assertEquals(2, summary.blockedWebsitesCount)
+        assertTrue(summary.nsfwHardLocked)
+        assertEquals(1, summary.lockedSettingsCount)
+        // 2 guarded apps + 2 blocked websites + 1 NSFW guard + 1 locked setting = 6
+        assertEquals(6, summary.totalGuards)
+        // 1 app hard block + 1 site hard block + 1 NSFW hard lock + 1 locked setting = 4
+        assertEquals(4, summary.totalHardLocks)
+    }
 }

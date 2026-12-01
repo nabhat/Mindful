@@ -282,7 +282,11 @@ fun MindfulNativeApp(
                 onFinishOnboarding = settingsViewModel::markOnboardingDone,
             )
         } else {
-            val activeLimitsCount = HardBlockPolicy.countGuardedApps(dashboardState.restrictions.values)
+            val guardsSummary = HardBlockPolicy.summarizeActiveGuards(
+                controls = parentalState.controls,
+                wellbeing = wellbeingState.wellbeing,
+                restrictions = dashboardState.restrictions.values,
+            )
             val statusText: String
             val statusColor: Color
             when {
@@ -290,12 +294,12 @@ fun MindfulNativeApp(
                     statusText = "FOCUS ON"
                     statusColor = MindfulTokens.EmeraldGreen
                 }
-                parentalState.controls.protectedAccess -> {
-                    statusText = "PROTECTED"
-                    statusColor = MaterialTheme.colorScheme.primary
+                guardsSummary.totalHardLocks > 0 -> {
+                    statusText = "${guardsSummary.totalHardLocks} HARD LOCK"
+                    statusColor = MindfulTokens.RoseRed
                 }
-                activeLimitsCount > 0 -> {
-                    statusText = "$activeLimitsCount ACTIVE"
+                guardsSummary.totalGuards > 0 -> {
+                    statusText = "${guardsSummary.totalGuards} ACTIVE"
                     statusColor = MindfulTokens.EmeraldGreen
                 }
                 else -> {
@@ -324,6 +328,13 @@ fun MindfulNativeApp(
                                 )
                                 Spacer(modifier = Modifier.size(8.dp))
                                 MindfulPillBadge(text = statusText, color = statusColor)
+                                if (parentalState.controls.protectedAccess) {
+                                    Spacer(modifier = Modifier.size(6.dp))
+                                    MindfulPillBadge(
+                                        text = "PROTECTED",
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
                                 Spacer(modifier = Modifier.weight(1f))
                                 MindfulCircleIconButton(
                                     icon = Icons.Rounded.Refresh,
@@ -389,11 +400,21 @@ fun MindfulNativeApp(
                 when (HomeNavTab.entries[selectedTab]) {
                     HomeNavTab.DASHBOARD -> DashboardTab(
                         state = dashboardState,
+                        wellbeing = wellbeingState.wellbeing,
+                        parentalControls = parentalState.controls,
                         isSelfRestart = isSelfRestart,
                         onRefresh = { dashboardViewModel.refresh() },
                         onOpenAppsTab = {
                             selectedTab = HomeNavTab.APPS.ordinal
                             appsSubTab = 0
+                        },
+                        onOpenWellbeingTab = {
+                            selectedTab = HomeNavTab.ROUTINES.ordinal
+                            routinesSubTab = 0
+                        },
+                        onOpenParentalTab = {
+                            selectedTab = HomeNavTab.PERMISSIONS.ordinal
+                            setupSubTab = 1
                         },
                         onOpenPermissionsTab = {
                             selectedTab = HomeNavTab.PERMISSIONS.ordinal
@@ -412,9 +433,12 @@ fun MindfulNativeApp(
                                 state = dashboardState,
                                 parentalControls = parentalState.controls,
                                 restrictionGroups = groupsState.groups,
+                                isAdminGranted = parentalState.isAdminGranted,
+                                onRequestAdmin = parentalControlsViewModel::requestAdmin,
                                 onSearchQueryChange = dashboardViewModel::updateSearchQuery,
                                 onSortTypeChange = dashboardViewModel::updateSortType,
                                 onToggleIncludeUnused = dashboardViewModel::toggleIncludeUnused,
+                                onToggleOnlyGuarded = dashboardViewModel::toggleOnlyGuarded,
                                 onSelectApp = dashboardViewModel::selectAppForDetails,
                                 onHardBlockAppDays = dashboardViewModel::setAppHardBlockDays,
                                 onSaveAppLimits = dashboardViewModel::saveAppLimits,
@@ -454,6 +478,8 @@ fun MindfulNativeApp(
                         notificationsState = notificationsState,
                         installedApps = dashboardState.allApps,
                         parentalControls = parentalState.controls,
+                        isAdminGranted = parentalState.isAdminGranted,
+                        onRequestAdmin = parentalControlsViewModel::requestAdmin,
                         onToggleFeature = wellbeingViewModel::toggleFeature,
                         onSetAllowedShortsTimeSec = wellbeingViewModel::setAllowedShortsTimeSec,
                         onToggleBlockNsfwSites = { wellbeingViewModel.toggleBlockNsfwSites(parentalState.controls) },

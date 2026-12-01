@@ -19,11 +19,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -38,6 +44,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Color tokens inspired by GateFocus (study_launcher): deep obsidian-slate surfaces,
@@ -374,4 +383,95 @@ fun MindfulAppIcon(
             }
         }
     }
+}
+
+@Composable
+fun HardBlockConfirmDialog(
+    targetLabel: String,
+    days: Int,
+    isAdminGranted: Boolean,
+    onRequestAdmin: () -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val safeDays = days.coerceAtLeast(1)
+    val unlockAtMs = remember(safeDays) {
+        System.currentTimeMillis() + safeDays * 24L * 60L * 60L * 1000L
+    }
+    val unlockDateText = remember(unlockAtMs) {
+        SimpleDateFormat("EEE, MMM d 'at' HH:mm", Locale.getDefault()).format(Date(unlockAtMs))
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Rounded.Lock,
+                contentDescription = null,
+                tint = MindfulTokens.RoseRed,
+            )
+        },
+        title = {
+            Text(
+                text = "Commit $safeDays-Day Hard Block?",
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "$targetLabel will be strictly locked until $unlockDateText. Once started, this Hard Block cannot be shortened or removed early.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (!isAdminGranted) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MindfulTokens.AmberYellow.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, MindfulTokens.AmberYellow.copy(alpha = 0.45f)),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = "Device Admin is not active yet. Enable it so Mindful cannot be uninstalled while this Hard Block is running.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            OutlinedButton(
+                                onClick = onRequestAdmin,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                            ) {
+                                Text("Enable Device Admin")
+                            }
+                        }
+                    }
+                } else {
+                    MindfulPillBadge(
+                        text = "UNINSTALL PROTECTION READY • DEVICE ADMIN ACTIVE",
+                        color = MindfulTokens.EmeraldGreen,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MindfulTokens.RoseRed,
+                    contentColor = MaterialTheme.colorScheme.onBackground,
+                ),
+            ) {
+                Text("Lock ${safeDays}d")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+    )
 }

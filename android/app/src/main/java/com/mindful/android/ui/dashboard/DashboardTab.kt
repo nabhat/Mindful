@@ -25,7 +25,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.mindful.android.data.local.entities.ParentalControlsEntity
+import com.mindful.android.data.local.entities.WellbeingEntity
 import com.mindful.android.domain.parental.HardBlockPolicy
+import com.mindful.android.domain.parental.HardLockedSetting
 import com.mindful.android.ui.theme.MindfulAppIcon
 import com.mindful.android.ui.theme.MindfulCard
 import com.mindful.android.ui.theme.MindfulPillBadge
@@ -38,15 +41,28 @@ import com.mindful.android.utils.Utils
 @Composable
 fun DashboardTab(
     state: DashboardUiState,
+    wellbeing: WellbeingEntity = WellbeingEntity(),
+    parentalControls: ParentalControlsEntity = ParentalControlsEntity(),
     isSelfRestart: Boolean,
     onRefresh: () -> Unit,
     onOpenAppsTab: () -> Unit,
+    onOpenWellbeingTab: () -> Unit = {},
+    onOpenParentalTab: () -> Unit = {},
     onOpenPermissionsTab: () -> Unit,
 ) {
-    val activeLimitCount = HardBlockPolicy.countGuardedApps(state.restrictions.values)
+    val guardsSummary = HardBlockPolicy.summarizeActiveGuards(
+        controls = parentalControls,
+        wellbeing = wellbeing,
+        restrictions = state.restrictions.values,
+    )
     val hardBlockedRestrictions = state.restrictions.values
         .filter { HardBlockPolicy.isActive(it.hardBlockUntilMs) }
         .sortedBy { it.hardBlockUntilMs }
+    val lockedWebsites = wellbeing.siteHardBlockUntilMs.entries
+        .filter { (host, until) -> host in wellbeing.blockedWebsites && HardBlockPolicy.isActive(until) }
+        .sortedBy { it.value }
+    val lockedSettings = HardLockedSetting.entries
+        .filter { HardBlockPolicy.isSettingLocked(parentalControls, it) }
     val appsByPackage = state.allApps.associateBy { it.packageName }
 
     Column(
@@ -103,34 +119,35 @@ fun DashboardTab(
             MindfulStatTile(
                 modifier = Modifier.weight(1f),
                 label = "Active Guards",
-                value = activeLimitCount.toString(),
-                subtitle = if (hardBlockedRestrictions.isNotEmpty()) {
-                    "${hardBlockedRestrictions.size} hard block • Timers & VPN"
+                value = guardsSummary.totalGuards.toString(),
+                subtitle = if (guardsSummary.totalHardLocks > 0) {
+                    "${guardsSummary.totalHardLocks} hard • ${guardsSummary.guardedAppsCount} apps • ${guardsSummary.blockedWebsitesCount} sites"
                 } else {
-                    "Hard blocks, timers & VPN"
+                    "${guardsSummary.guardedAppsCount} apps • ${guardsSummary.blockedWebsitesCount} sites"
                 },
-                accent = MindfulTokens.EmeraldGreen,
+                accent = if (guardsSummary.totalHardLocks > 0) MindfulTokens.RoseRed else MindfulTokens.EmeraldGreen,
                 icon = Icons.Rounded.Shield,
             )
         }
 
-        if (hardBlockedRestrictions.isNotEmpty()) {
-            MindfulCard(onClick = onOpenAppsTab) {
+        if (guardsSummary.totalHardLocks > 0) {
+            MindfulCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Active App Hard Blocks",
+                        text = "Active Hard Locks",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                     MindfulPillBadge(
-                        text = "${hardBlockedRestrictions.size} LOCKED",
+                        text = "${guardsSummary.totalHardLocks} LOCKED",
                         color = MindfulTokens.RoseRed,
                     )
                 }
+
                 hardBlockedRestrictions.forEach { restriction ->
                     val app = appsByPackage[restriction.appPackage]
                     Row(
@@ -155,6 +172,100 @@ fun DashboardTab(
                             text = HardBlockPolicy.formatRemaining(restriction.hardBlockUntilMs),
                             color = MindfulTokens.RoseRed,
                         )
+                    }
+                }
+
+                lockedWebsites.forEach { (host, untilMs) ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Site: $host",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        MindfulPillBadge(
+                            text = HardBlockPolicy.formatRemaining(untilMs),
+                            color = MindfulTokens.RoseRed,
+                        )
+                    }
+                }
+
+                if (guardsSummary.nsfwHardLocked) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "NSFW Website Filter",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        MindfulPillBadge(
+                            text = HardBlockPolicy.formatRemaining(wellbeing.nsfwHardBlockUntilMs),
+                            color = MindfulTokens.RoseRed,
+                        )
+                    }
+                }
+
+                lockedSettings.forEach { setting ->
+                    val untilMs = parentalControls.hardLockedSettings[setting.key] ?: 0L
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Lock: ${setting.label}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        MindfulPillBadge(
+                            text = HardBlockPolicy.formatRemaining(untilMs),
+                            color = MindfulTokens.RoseRed,
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (hardBlockedRestrictions.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = onOpenAppsTab,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Apps")
+                        }
+                    }
+                    if (lockedWebsites.isNotEmpty() || guardsSummary.nsfwHardLocked) {
+                        OutlinedButton(
+                            onClick = onOpenWellbeingTab,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Websites")
+                        }
+                    }
+                    if (lockedSettings.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = onOpenParentalTab,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Controls")
+                        }
                     }
                 }
             }

@@ -77,5 +77,17 @@ class UsageAndFilterLogicTest {
             query = "gram",
         )
         assertEquals(listOf("com.instagram"), searched.map { it.packageName })
+
+        // Guarded-only filter includes zero-usage guarded apps even when includeUnused is false
+        val guardedOnly = AppUsageFilter.filterAndSort(
+            apps = apps,
+            usages = usages,
+            sortType = UsageSortType.SCREEN_USAGE,
+            includeUnused = false,
+            query = "",
+            guardedPackages = setOf("com.calc", "com.youtube"),
+            onlyGuarded = true,
+        )
+        assertEquals(listOf("com.youtube", "com.calc"), guardedOnly.map { it.packageName })
     }
 }

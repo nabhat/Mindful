@@ -50,6 +50,7 @@ import com.mindful.android.enums.ReminderType
 import com.mindful.android.models.AppInfoItem
 import com.mindful.android.models.AppUsageMetrics
 import com.mindful.android.ui.routines.formatMinutesOfDay
+import com.mindful.android.ui.theme.HardBlockConfirmDialog
 import com.mindful.android.ui.theme.MindfulCard
 import com.mindful.android.ui.theme.MindfulPillBadge
 import com.mindful.android.ui.theme.MindfulTokens
@@ -73,6 +74,8 @@ fun AppDetailsScreen(
     restriction: AppRestrictionEntity,
     restrictionGroups: List<RestrictionGroupEntity>,
     parentalControls: ParentalControlsEntity,
+    isAdminGranted: Boolean = true,
+    onRequestAdmin: () -> Unit = {},
     onBack: () -> Unit,
     onHardBlockDays: (Int) -> Unit = {},
     onSaveLimits: (
@@ -90,6 +93,7 @@ fun AppDetailsScreen(
     val isLaunchLimitLocked = InvincibleLockPolicy.isAppLaunchLimitLocked(restriction, parentalControls)
     val isActivePeriodLocked = InvincibleLockPolicy.isAppActivePeriodLocked(restriction, parentalControls)
     var selectedHardBlockDays by remember { mutableIntStateOf(7) }
+    var showHardBlockConfirm by remember { mutableStateOf(false) }
 
     var timerMinutes by remember(restriction) { mutableFloatStateOf((restriction.timerSec / 60).toFloat()) }
     var launchLimit by remember(restriction) { mutableFloatStateOf(restriction.launchLimit.toFloat()) }
@@ -286,7 +290,7 @@ fun AppDetailsScreen(
                     }
                     Spacer(modifier = Modifier.weight(1f))
                     Button(
-                        onClick = { onHardBlockDays(selectedHardBlockDays) },
+                        onClick = { showHardBlockConfirm = true },
                         enabled = !app.isImpSysApp,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MindfulTokens.RoseRed,
@@ -542,5 +546,19 @@ fun AppDetailsScreen(
             }
         }
         Spacer(modifier = Modifier.height(12.dp))
+    }
+
+    if (showHardBlockConfirm) {
+        HardBlockConfirmDialog(
+            targetLabel = app.name,
+            days = selectedHardBlockDays,
+            isAdminGranted = isAdminGranted,
+            onRequestAdmin = onRequestAdmin,
+            onConfirm = {
+                showHardBlockConfirm = false
+                onHardBlockDays(selectedHardBlockDays)
+            },
+            onDismiss = { showHardBlockConfirm = false },
+        )
     }
 }

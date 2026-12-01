@@ -6,6 +6,7 @@ import com.mindful.android.data.local.MindfulDatabase
 import com.mindful.android.data.local.entities.AppRestrictionEntity
 import com.mindful.android.data.local.entities.AppUsageEntity
 import com.mindful.android.data.repository.AppRestrictionsRepository
+import com.mindful.android.domain.parental.HardBlockPolicy
 import com.mindful.android.domain.usage.AppUsageFilter
 import com.mindful.android.domain.usage.UsageSortType
 import com.mindful.android.enums.ReminderType
@@ -119,6 +120,7 @@ data class DashboardUiState(
     val searchQuery: String = "",
     val sortType: UsageSortType = UsageSortType.SCREEN_USAGE,
     val includeUnused: Boolean = false,
+    val onlyGuarded: Boolean = false,
 )
 
 class DashboardViewModel(
@@ -147,25 +149,17 @@ class DashboardViewModel(
                 dataSource.loadTodaysUsage { rawUsages ->
                     val filteredUsages = rawUsages.filterKeys { it !in excluded }
                     val total = AppUsageFilter.aggregateUsage(filteredUsages)
-                    val current = _uiState.value
-                    val filtered = AppUsageFilter.filterAndSort(
-                        apps = apps,
-                        usages = filteredUsages,
-                        sortType = current.sortType,
-                        includeUnused = current.includeUnused,
-                        query = current.searchQuery,
-                    )
-                    _uiState.update {
-                        it.copy(
+                    _uiState.update { current ->
+                        val updated = current.copy(
                             isLoading = false,
                             allApps = apps,
-                            filteredApps = filtered,
                             usagesByPackage = filteredUsages,
                             totalUsage = total,
                             launchCounts = launchCounts,
                             shortsScreenTimeMs = shortsMs,
                             restrictions = restrictions,
                         )
+                        updated.copy(filteredApps = applyFilters(updated))
                     }
                 }
             }
@@ -174,48 +168,45 @@ class DashboardViewModel(
 
     fun updateSearchQuery(query: String) {
         _uiState.update { current ->
-            current.copy(
-                searchQuery = query,
-                filteredApps = AppUsageFilter.filterAndSort(
-                    apps = current.allApps,
-                    usages = current.usagesByPackage,
-                    sortType = current.sortType,
-                    includeUnused = current.includeUnused,
-                    query = query,
-                ),
-            )
+            val updated = current.copy(searchQuery = query)
+            updated.copy(filteredApps = applyFilters(updated))
         }
     }
 
     fun updateSortType(sortType: UsageSortType) {
         _uiState.update { current ->
-            current.copy(
-                sortType = sortType,
-                filteredApps = AppUsageFilter.filterAndSort(
-                    apps = current.allApps,
-                    usages = current.usagesByPackage,
-                    sortType = sortType,
-                    includeUnused = current.includeUnused,
-                    query = current.searchQuery,
-                ),
-            )
+            val updated = current.copy(sortType = sortType)
+            updated.copy(filteredApps = applyFilters(updated))
         }
     }
 
     fun toggleIncludeUnused() {
         _uiState.update { current ->
-            val nextInclude = !current.includeUnused
-            current.copy(
-                includeUnused = nextInclude,
-                filteredApps = AppUsageFilter.filterAndSort(
-                    apps = current.allApps,
-                    usages = current.usagesByPackage,
-                    sortType = current.sortType,
-                    includeUnused = nextInclude,
-                    query = current.searchQuery,
-                ),
-            )
+            val updated = current.copy(includeUnused = !current.includeUnused)
+            updated.copy(filteredApps = applyFilters(updated))
         }
+    }
+
+    fun toggleOnlyGuarded() {
+        _uiState.update { current ->
+            val updated = current.copy(onlyGuarded = !current.onlyGuarded)
+            updated.copy(filteredApps = applyFilters(updated))
+        }
+    }
+
+    private fun applyFilters(state: DashboardUiState): List<AppInfoItem> {
+        val guardedPackages = state.restrictions.values
+            .filter { HardBlockPolicy.isAppGuarded(it) }
+            .mapTo(HashSet()) { it.appPackage }
+        return AppUsageFilter.filterAndSort(
+            apps = state.allApps,
+            usages = state.usagesByPackage,
+            sortType = state.sortType,
+            includeUnused = state.includeUnused,
+            query = state.searchQuery,
+            guardedPackages = guardedPackages,
+            onlyGuarded = state.onlyGuarded,
+        )
     }
 
     fun selectAppForDetails(packageName: String?) {
@@ -257,9 +248,10 @@ class DashboardViewModel(
                 activePeriodEnd = activePeriodEnd,
             )
             _uiState.update { current ->
-                current.copy(
+                val updated = current.copy(
                     restrictions = current.restrictions + (appPackage to saved),
                 )
+                updated.copy(filteredApps = applyFilters(updated))
             }
         }
     }
@@ -268,9 +260,10 @@ class DashboardViewModel(
         execute {
             val saved = restrictionsRepository.setAppHardBlockDays(appPackage, days)
             _uiState.update { current ->
-                current.copy(
+                val updated = current.copy(
                     restrictions = current.restrictions + (appPackage to saved),
                 )
+                updated.copy(filteredApps = applyFilters(updated))
             }
         }
     }
