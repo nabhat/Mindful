@@ -22,16 +22,21 @@ import com.mindful.android.data.repository.AppRestrictionsRepository
 import com.mindful.android.data.repository.BedtimeRepository
 import com.mindful.android.data.repository.ControllerBedtimeServiceTarget
 import com.mindful.android.data.repository.ControllerFocusServiceTarget
+import com.mindful.android.data.repository.ControllerGroupsServiceSyncTarget
 import com.mindful.android.data.repository.ControllerNotificationServiceTarget
 import com.mindful.android.data.repository.ControllerWellbeingServiceTarget
 import com.mindful.android.data.repository.FocusRepository
 import com.mindful.android.data.repository.MindfulControllerSyncTarget
 import com.mindful.android.data.repository.NotificationsRepository
+import com.mindful.android.data.repository.ParentalControlsRepository
+import com.mindful.android.data.repository.RestrictionGroupsRepository
 import com.mindful.android.data.repository.WellbeingRepository
 import com.mindful.android.helpers.AlarmTasksSchedulingHelper.scheduleMidnightResetTask
 import com.mindful.android.helpers.device.NotificationHelper
 import com.mindful.android.helpers.storage.SharedPrefsHelper
 import com.mindful.android.ui.MindfulNativeApp
+import com.mindful.android.ui.controls.ParentalControlsViewModel
+import com.mindful.android.ui.controls.RestrictionGroupsViewModel
 import com.mindful.android.ui.dashboard.ControllerDashboardDataSource
 import com.mindful.android.ui.dashboard.DashboardViewModel
 import com.mindful.android.ui.focus.FocusViewModel
@@ -46,6 +51,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var wellbeingViewModel: WellbeingViewModel
     private lateinit var bedtimeViewModel: BedtimeViewModel
     private lateinit var notificationsViewModel: NotificationsViewModel
+    private lateinit var restrictionGroupsViewModel: RestrictionGroupsViewModel
+    private lateinit var parentalControlsViewModel: ParentalControlsViewModel
     private lateinit var vpnPermissionLauncher: ActivityResultLauncher<Intent>
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -107,6 +114,19 @@ class MainActivity : AppCompatActivity() {
                 serviceTarget = ControllerNotificationServiceTarget(coreController),
             ),
         )
+        restrictionGroupsViewModel = RestrictionGroupsViewModel(
+            repository = RestrictionGroupsRepository(
+                groupDao = database.restrictionGroupDao(),
+                appRestrictionDao = database.appRestrictionDao(),
+                syncTarget = ControllerGroupsServiceSyncTarget(coreController),
+            ),
+        )
+        parentalControlsViewModel = ParentalControlsViewModel(
+            repository = ParentalControlsRepository(database.uniqueConfigDao()),
+            isAdminGrantedProvider = { coreController.getAndAskAdminPermission(false) },
+            requestAdminPermissionAction = { coreController.getAndAskAdminPermission(true) },
+            disableAdminAction = { coreController.disableDeviceAdmin() },
+        )
 
         // Schedule midnight 12 task if already not scheduled
         scheduleMidnightResetTask(this, true)
@@ -124,12 +144,16 @@ class MainActivity : AppCompatActivity() {
                 wellbeingViewModel = wellbeingViewModel,
                 bedtimeViewModel = bedtimeViewModel,
                 notificationsViewModel = notificationsViewModel,
+                restrictionGroupsViewModel = restrictionGroupsViewModel,
+                parentalControlsViewModel = parentalControlsViewModel,
                 isSelfRestart = isSelfRestart,
             )
         }
     }
 
     override fun onDestroy() {
+        parentalControlsViewModel.dispose()
+        restrictionGroupsViewModel.dispose()
         notificationsViewModel.dispose()
         bedtimeViewModel.dispose()
         wellbeingViewModel.dispose()

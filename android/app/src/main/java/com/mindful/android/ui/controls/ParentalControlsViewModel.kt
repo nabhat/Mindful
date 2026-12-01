@@ -1,0 +1,80 @@
+package com.mindful.android.ui.controls
+
+import com.mindful.android.data.local.entities.ParentalControlsEntity
+import com.mindful.android.data.repository.ParentalControlsRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import java.util.concurrent.Executors
+
+data class ParentalControlsUiState(
+    val isLoading: Boolean = true,
+    val controls: ParentalControlsEntity = ParentalControlsEntity(),
+    val isAdminGranted: Boolean = false,
+)
+
+class ParentalControlsViewModel(
+    private val repository: ParentalControlsRepository,
+    private val isAdminGrantedProvider: () -> Boolean,
+    private val requestAdminPermissionAction: () -> Unit,
+    private val disableAdminAction: () -> Unit,
+    private val runImmediately: Boolean = false,
+) {
+    private val ioExecutor = Executors.newSingleThreadExecutor()
+    private val _uiState = MutableStateFlow(ParentalControlsUiState())
+    val uiState: StateFlow<ParentalControlsUiState> = _uiState.asStateFlow()
+
+    init {
+        refresh()
+    }
+
+    fun refresh() {
+        execute {
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    controls = repository.loadControls(),
+                    isAdminGranted = isAdminGrantedProvider(),
+                )
+            }
+        }
+    }
+
+    fun requestAdmin() {
+        requestAdminPermissionAction()
+        refresh()
+    }
+
+    fun disableAdmin() {
+        disableAdminAction()
+        refresh()
+    }
+
+    fun toggleProtectedAccess() = mutate { repository.toggleProtectedAccess() }
+    fun toggleInvincibleMode() = mutate { repository.toggleInvincibleMode() }
+    fun setUninstallWindowTime(minutes: Int) = mutate { repository.setUninstallWindowTime(minutes) }
+    fun setInvincibleWindowTime(minutes: Int) = mutate { repository.setInvincibleWindowTime(minutes) }
+    fun toggleIncludeAppsTimer() = mutate { repository.toggleIncludeAppsTimer() }
+    fun toggleIncludeAppsLaunchLimit() = mutate { repository.toggleIncludeAppsLaunchLimit() }
+    fun toggleIncludeAppsActivePeriod() = mutate { repository.toggleIncludeAppsActivePeriod() }
+    fun toggleIncludeGroupsTimer() = mutate { repository.toggleIncludeGroupsTimer() }
+    fun toggleIncludeGroupsActivePeriod() = mutate { repository.toggleIncludeGroupsActivePeriod() }
+    fun toggleIncludeShortsTimer() = mutate { repository.toggleIncludeShortsTimer() }
+    fun toggleIncludeBedtimeSchedule() = mutate { repository.toggleIncludeBedtimeSchedule() }
+
+    fun dispose() {
+        ioExecutor.shutdown()
+    }
+
+    private fun mutate(action: () -> ParentalControlsEntity) {
+        execute {
+            val updated = action()
+            _uiState.update { it.copy(controls = updated) }
+        }
+    }
+
+    private fun execute(block: () -> Unit) {
+        if (runImmediately) block() else ioExecutor.execute(block)
+    }
+}
