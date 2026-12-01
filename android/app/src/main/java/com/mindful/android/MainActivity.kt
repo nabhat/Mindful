@@ -41,9 +41,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var vpnPermissionLauncher: ActivityResultLauncher<Intent>
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Store uncaught exceptions
-        Thread.setDefaultUncaughtExceptionHandler { _: Thread?, exception: Throwable ->
-            SharedPrefsHelper.insertCrashLogToPrefs(this, exception)
+        // Store uncaught exceptions, then delegate to the system handler so crashes aren't silently frozen
+        val defaultExceptionHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread: Thread, exception: Throwable ->
+            runCatching { SharedPrefsHelper.insertCrashLogToPrefs(this, exception) }
+            defaultExceptionHandler?.uncaughtException(thread, exception)
         }
 
         // Register notification channels
