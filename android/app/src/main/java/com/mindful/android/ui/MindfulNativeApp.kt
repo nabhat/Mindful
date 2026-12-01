@@ -3,6 +3,7 @@ package com.mindful.android.ui
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -54,6 +56,7 @@ import com.mindful.android.ui.dashboard.DashboardTab
 import com.mindful.android.ui.dashboard.DashboardViewModel
 import com.mindful.android.ui.focus.FocusTab
 import com.mindful.android.ui.focus.FocusViewModel
+import com.mindful.android.ui.onboarding.OnboardingScreen
 import com.mindful.android.ui.routines.BedtimeViewModel
 import com.mindful.android.ui.routines.NotificationsViewModel
 import com.mindful.android.ui.routines.RoutinesTab
@@ -212,6 +215,20 @@ fun MindfulNativeApp(
             ProtectedAccessLockScreen(
                 errorMessage = authGateState.errorMessage,
                 onUnlock = onRequestUnlock,
+            )
+        } else if (settingsState.isLoading) {
+            Surface(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
+        } else if (!settingsState.settings.isOnboardingDone) {
+            OnboardingScreen(
+                permissions = remember(controller) { buildPermissionItems(controller) },
+                onFinishOnboarding = settingsViewModel::markOnboardingDone,
             )
         } else {
             Scaffold(
@@ -445,59 +462,62 @@ private fun ProtectedAccessLockScreen(
     }
 }
 
+private fun buildPermissionItems(controller: MindfulCoreController): List<PermissionCheckItem> =
+    listOf(
+        PermissionCheckItem(
+            title = "Usage Access",
+            isGranted = { controller.getAndAskUsageAccessPermission(false) },
+            request = { controller.getAndAskUsageAccessPermission(true) },
+        ),
+        PermissionCheckItem(
+            title = "Accessibility Service",
+            isGranted = { controller.getAndAskAccessibilityPermission(false) },
+            request = { controller.getAndAskAccessibilityPermission(true) },
+        ),
+        PermissionCheckItem(
+            title = "Display Over Other Apps",
+            isGranted = { controller.getAndAskDisplayOverlayPermission(false) },
+            request = { controller.getAndAskDisplayOverlayPermission(true) },
+        ),
+        PermissionCheckItem(
+            title = "Notification Listener",
+            isGranted = { controller.getAndAskNotificationAccessPermission(false) },
+            request = { controller.getAndAskNotificationAccessPermission(true) },
+        ),
+        PermissionCheckItem(
+            title = "VPN (Internet Blocker)",
+            isGranted = { controller.getAndAskVpnPermission(false) },
+            request = { controller.getAndAskVpnPermission(true) },
+        ),
+        PermissionCheckItem(
+            title = "Exact Alarms",
+            isGranted = { controller.getAndAskExactAlarmPermission(false) },
+            request = { controller.getAndAskExactAlarmPermission(true) },
+        ),
+        PermissionCheckItem(
+            title = "Ignore Battery Optimization",
+            isGranted = { controller.getAndAskIgnoreBatteryOptimizationPermission(false) },
+            request = { controller.getAndAskIgnoreBatteryOptimizationPermission(true) },
+        ),
+        PermissionCheckItem(
+            title = "Do Not Disturb Access",
+            isGranted = { controller.getAndAskDndPermission(false) },
+            request = { controller.getAndAskDndPermission(true) },
+        ),
+        PermissionCheckItem(
+            title = "Device Admin (Tamper Protection)",
+            isGranted = { controller.getAndAskAdminPermission(false) },
+            request = { controller.getAndAskAdminPermission(true) },
+        ),
+    )
+
 @Composable
 private fun PermissionsTab(controller: MindfulCoreController) {
     var refreshTick by remember { mutableIntStateOf(0) }
     var quickTileMessage by remember { mutableStateOf<String?>(null) }
 
-    val permissions = remember(refreshTick) {
-        listOf(
-            PermissionCheckItem(
-                title = "Usage Access",
-                isGranted = { controller.getAndAskUsageAccessPermission(false) },
-                request = { controller.getAndAskUsageAccessPermission(true) },
-            ),
-            PermissionCheckItem(
-                title = "Accessibility Service",
-                isGranted = { controller.getAndAskAccessibilityPermission(false) },
-                request = { controller.getAndAskAccessibilityPermission(true) },
-            ),
-            PermissionCheckItem(
-                title = "Display Over Other Apps",
-                isGranted = { controller.getAndAskDisplayOverlayPermission(false) },
-                request = { controller.getAndAskDisplayOverlayPermission(true) },
-            ),
-            PermissionCheckItem(
-                title = "Notification Listener",
-                isGranted = { controller.getAndAskNotificationAccessPermission(false) },
-                request = { controller.getAndAskNotificationAccessPermission(true) },
-            ),
-            PermissionCheckItem(
-                title = "VPN (Internet Blocker)",
-                isGranted = { controller.getAndAskVpnPermission(false) },
-                request = { controller.getAndAskVpnPermission(true) },
-            ),
-            PermissionCheckItem(
-                title = "Exact Alarms",
-                isGranted = { controller.getAndAskExactAlarmPermission(false) },
-                request = { controller.getAndAskExactAlarmPermission(true) },
-            ),
-            PermissionCheckItem(
-                title = "Ignore Battery Optimization",
-                isGranted = { controller.getAndAskIgnoreBatteryOptimizationPermission(false) },
-                request = { controller.getAndAskIgnoreBatteryOptimizationPermission(true) },
-            ),
-            PermissionCheckItem(
-                title = "Do Not Disturb Access",
-                isGranted = { controller.getAndAskDndPermission(false) },
-                request = { controller.getAndAskDndPermission(true) },
-            ),
-            PermissionCheckItem(
-                title = "Device Admin (Tamper Protection)",
-                isGranted = { controller.getAndAskAdminPermission(false) },
-                request = { controller.getAndAskAdminPermission(true) },
-            ),
-        )
+    val permissions = remember(refreshTick, controller) {
+        buildPermissionItems(controller)
     }
 
     Column(

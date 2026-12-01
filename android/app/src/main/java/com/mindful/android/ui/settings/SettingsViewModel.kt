@@ -59,6 +59,7 @@ class SettingsViewModel(
     fun toggleDynamicColors() = mutateSettings { repository.toggleDynamicColors() }
     fun setDefaultHomeTab(tab: DefaultHomeTab) = mutateSettings { repository.setDefaultHomeTab(tab) }
     fun setUsageHistoryWeeks(weeks: Int) = mutateSettings { repository.setUsageHistoryWeeks(weeks) }
+    fun markOnboardingDone() = mutateSettings { repository.markOnboardingDone() }
 
     fun toggleExcludedApp(packageName: String) {
         execute {

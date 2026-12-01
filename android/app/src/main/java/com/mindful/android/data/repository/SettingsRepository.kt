@@ -58,6 +58,9 @@ class SettingsRepository(
     fun setUsageHistoryWeeks(weeks: Int): MindfulSettingsEntity =
         saveSettings(loadSettings().copy(usageHistoryWeeks = weeks.coerceAtLeast(1)))
 
+    fun markOnboardingDone(): MindfulSettingsEntity =
+        saveSettings(loadSettings().copy(isOnboardingDone = true))
+
     fun loadExcludedApps(): List<String> =
         uniqueConfigDao.loadSharedUniqueData()?.excludedApps ?: emptyList()
 

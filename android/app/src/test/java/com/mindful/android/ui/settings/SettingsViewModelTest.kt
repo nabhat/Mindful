@@ -8,6 +8,7 @@ import com.mindful.android.data.repository.SettingsServiceTarget
 import com.mindful.android.enums.AppThemeMode
 import com.mindful.android.enums.DefaultHomeTab
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -60,5 +61,9 @@ class SettingsViewModelTest {
 
         vm.clearCrashLogs()
         assertTrue(vm.uiState.value.crashLogs.isEmpty())
+
+        assertFalse(vm.uiState.value.settings.isOnboardingDone)
+        vm.markOnboardingDone()
+        assertTrue(vm.uiState.value.settings.isOnboardingDone)
     }
 }

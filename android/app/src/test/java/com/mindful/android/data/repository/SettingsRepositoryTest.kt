@@ -69,6 +69,11 @@ class SettingsRepositoryTest {
         assertEquals(8, loaded.usageHistoryWeeks)
         assertEquals(listOf("com.android.settings"), repository.loadExcludedApps())
         assertEquals("""["com.android.settings"]""", syncedExcludedJson)
+        assertFalse(loaded.isOnboardingDone)
+
+        val completed = repository.markOnboardingDone()
+        assertTrue(completed.isOnboardingDone)
+        assertTrue(repository.loadSettings().isOnboardingDone)
     }
 
     @Test
