@@ -42,6 +42,11 @@ data class AppRestriction(
      * ID of the restriction group this app belongs to (nullable).
      */
     val associatedGroupId: Int? = null,
+
+    /**
+     * Epoch millis until which this app is outright hard-blocked and non-editable.
+     */
+    val hardBlockUntilMs: Long = 0L,
 ) {
     companion object {
         /**
@@ -59,6 +64,7 @@ data class AppRestriction(
                 associatedGroupId = if (jsonObject.isNull("associatedGroupId")) null else jsonObject.optInt(
                     "associatedGroupId"
                 ),
+                hardBlockUntilMs = jsonObject.optLong("hardBlockUntilMs", 0L),
             )
         }
     }

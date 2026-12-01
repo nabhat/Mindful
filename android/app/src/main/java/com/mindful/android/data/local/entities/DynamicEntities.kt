@@ -23,6 +23,7 @@ data class AppRestrictionEntity(
     val associatedGroupId: Int? = null,
     val canAccessInternet: Boolean = true,
     val reminderType: ReminderType = ReminderType.TOAST,
+    val hardBlockUntilMs: Long = 0L,
 ) {
     fun toModel(): AppRestriction = AppRestriction(
         appPackage = appPackage,
@@ -32,6 +33,7 @@ data class AppRestrictionEntity(
         activePeriodEnd = activePeriodEnd,
         reminderType = reminderType,
         associatedGroupId = associatedGroupId,
+        hardBlockUntilMs = hardBlockUntilMs,
     )
 
     fun toSyncRecord(): RestrictionSyncRecord = RestrictionSyncRecord(

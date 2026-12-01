@@ -3,6 +3,7 @@ package com.mindful.android.data.repository
 import com.mindful.android.core.RestrictionSyncPlanner
 import com.mindful.android.data.local.dao.AppRestrictionDao
 import com.mindful.android.data.local.entities.AppRestrictionEntity
+import com.mindful.android.domain.parental.HardBlockPolicy
 import com.mindful.android.enums.ReminderType
 import com.mindful.android.models.AppRestriction
 
@@ -51,6 +52,24 @@ class AppRestrictionsRepository(
     fun switchInternetAccess(appPackage: String, canAccessInternet: Boolean): AppRestrictionEntity {
         val current = getOrDefault(appPackage)
         return persistAndSync(current.copy(canAccessInternet = canAccessInternet), syncVpn = true)
+    }
+
+    /**
+     * Activates or extends an outright multi-day hard block on [appPackage]. Active locks cannot be
+     * shortened or cleared before their expiry timestamp.
+     */
+    fun setAppHardBlockDays(
+        appPackage: String,
+        days: Int,
+        nowMs: Long = System.currentTimeMillis(),
+    ): AppRestrictionEntity {
+        val current = getOrDefault(appPackage)
+        val requestedUntil = HardBlockPolicy.computeUntilMs(days, nowMs)
+        val mergedUntil = HardBlockPolicy.mergeMonotonic(current.hardBlockUntilMs, requestedUntil, nowMs)
+        val updated = current.copy(hardBlockUntilMs = mergedUntil)
+        dao.upsert(updated)
+        syncAllToServices(nowMs)
+        return updated
     }
 
     fun saveLimits(
@@ -106,9 +125,10 @@ class AppRestrictionsRepository(
         return entity
     }
 
-    private fun syncAllToServices() {
+    private fun syncAllToServices(nowMs: Long = System.currentTimeMillis()) {
         val partitioned = RestrictionSyncPlanner.partitionRestrictions(
-            dao.fetchAll().map { it.toSyncRecord() }
+            dao.fetchAll().map { it.toSyncRecord() },
+            nowMs = nowMs,
         )
         val map = HashMap<String, AppRestriction>()
         partitioned.activeRestrictions.forEach { map[it.appPackage] = it }

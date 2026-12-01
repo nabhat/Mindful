@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.mindful.android.data.local.entities.AppRestrictionEntity
 import com.mindful.android.data.local.entities.ParentalControlsEntity
 import com.mindful.android.data.local.entities.RestrictionGroupEntity
+import com.mindful.android.domain.parental.HardBlockPolicy
 import com.mindful.android.domain.usage.UsageSortType
 import com.mindful.android.enums.ReminderType
 import com.mindful.android.models.AppInfoItem
@@ -52,6 +53,7 @@ fun AppsUsageTab(
     onSortTypeChange: (UsageSortType) -> Unit,
     onToggleIncludeUnused: () -> Unit,
     onSelectApp: (String?) -> Unit = {},
+    onHardBlockAppDays: (appPackage: String, days: Int) -> Unit = { _, _ -> },
     onSaveAppLimits: (
         appPackage: String,
         timerSec: Int,
@@ -77,6 +79,7 @@ fun AppsUsageTab(
             restrictionGroups = restrictionGroups,
             parentalControls = parentalControls,
             onBack = { onSelectApp(null) },
+            onHardBlockDays = { days -> onHardBlockAppDays(selectedPackage, days) },
             onSaveLimits = { timerSec, launchLimit, reminderType, canAccessInternet, activePeriodStart, activePeriodEnd ->
                 onSaveAppLimits(
                     selectedPackage,
@@ -214,11 +217,18 @@ private fun AppUsageRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (restriction != null && (restriction.timerSec > 0 || restriction.launchLimit > 0 || restriction.periodDurationInMins > 0 || !restriction.canAccessInternet)) {
+                val isHardBlocked = restriction != null && HardBlockPolicy.isActive(restriction.hardBlockUntilMs)
+                if (restriction != null && (isHardBlocked || restriction.timerSec > 0 || restriction.launchLimit > 0 || restriction.periodDurationInMins > 0 || !restriction.canAccessInternet)) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                     ) {
+                        if (isHardBlocked) {
+                            MindfulPillBadge(
+                                text = "HARD BLOCK • ${HardBlockPolicy.formatRemaining(restriction.hardBlockUntilMs)}",
+                                color = MindfulTokens.RoseRed,
+                            )
+                        }
                         if (restriction.timerSec > 0) {
                             MindfulPillBadge(
                                 text = "TIMER ${DateTimeUtils.minutesToTimeStr(restriction.timerSec / 60)}",

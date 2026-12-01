@@ -44,6 +44,8 @@ data class ParentalControlsEntity(
     val includeGroupsActivePeriod: Boolean = false,
     val includeShortsTimer: Boolean = false,
     val includeBedtimeSchedule: Boolean = false,
+    val blockUninstallInSettings: Boolean = false,
+    val hardLockedSettings: Map<String, Long> = emptyMap(),
 )
 
 @Entity(tableName = "bedtime_schedule_table")
@@ -87,6 +89,8 @@ data class WellbeingEntity(
     val blockNsfwSites: Boolean = false,
     val blockedWebsites: List<String> = emptyList(),
     val nsfwWebsites: List<String> = emptyList(),
+    val siteHardBlockUntilMs: Map<String, Long> = emptyMap(),
+    val nsfwHardBlockUntilMs: Long = 0L,
 ) {
     fun toServiceJson(): String = JSONObject().apply {
         put("allowedShortsTimeSec", allowedShortsTimeSec)

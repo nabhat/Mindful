@@ -25,7 +25,9 @@ fun RoutinesTab(
     onToggleFeature: (PlatformFeatures) -> Unit,
     onSetAllowedShortsTimeSec: (Int) -> Unit,
     onToggleBlockNsfwSites: () -> Unit,
-    onAddWebsite: (String, Boolean) -> Unit,
+    onLockNsfwForDays: (Int) -> Unit = {},
+    onAddWebsite: (String, Boolean, Int) -> Unit,
+    onLockWebsiteForDays: (String, Int) -> Unit = { _, _ -> },
     onRemoveBlockedWebsite: (String) -> Unit,
     onSetBedtimeStart: (Int) -> Unit,
     onSetBedtimeEnd: (Int) -> Unit,
@@ -59,7 +61,9 @@ fun RoutinesTab(
                 onToggleFeature = onToggleFeature,
                 onSetAllowedShortsTimeSec = onSetAllowedShortsTimeSec,
                 onToggleBlockNsfwSites = onToggleBlockNsfwSites,
+                onLockNsfwForDays = onLockNsfwForDays,
                 onAddWebsite = onAddWebsite,
+                onLockWebsiteForDays = onLockWebsiteForDays,
                 onRemoveBlockedWebsite = onRemoveBlockedWebsite,
             )
 

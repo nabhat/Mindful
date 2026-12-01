@@ -22,7 +22,10 @@ data class PartitionedRestrictions(
  * Partitions persisted app restrictions into active tracker restrictions and VPN-blocked packages.
  */
 object RestrictionSyncPlanner {
-    fun partitionRestrictions(records: List<RestrictionSyncRecord>): PartitionedRestrictions {
+    fun partitionRestrictions(
+        records: List<RestrictionSyncRecord>,
+        nowMs: Long = System.currentTimeMillis(),
+    ): PartitionedRestrictions {
         val internetBlocked = ArrayList<String>()
         val active = ArrayList<AppRestriction>()
 
@@ -35,7 +38,8 @@ object RestrictionSyncPlanner {
             val isActive = r.timerSec > 0 ||
                 record.periodDurationInMins > 0 ||
                 r.launchLimit > 0 ||
-                r.associatedGroupId != null
+                r.associatedGroupId != null ||
+                r.hardBlockUntilMs > nowMs
 
             if (isActive) {
                 active.add(r)

@@ -73,6 +73,8 @@ object SettingsBackupCodec {
                 put("includeGroupsActivePeriod", controls.includeGroupsActivePeriod)
                 put("includeShortsTimer", controls.includeShortsTimer)
                 put("includeBedtimeSchedule", controls.includeBedtimeSchedule)
+                put("blockUninstallInSettings", controls.blockUninstallInSettings)
+                put("hardLockedSettings", encodeLongMap(controls.hardLockedSettings))
             })
             put("bedtimeSchedule", JSONObject().apply {
                 put("scheduleStartTime", bedtime.scheduleStartTime)
@@ -89,6 +91,8 @@ object SettingsBackupCodec {
                 put("blockNsfwSites", wellbeing.blockNsfwSites)
                 put("blockedWebsites", JSONArray(wellbeing.blockedWebsites))
                 put("nsfwWebsites", JSONArray(wellbeing.nsfwWebsites))
+                put("siteHardBlockUntilMs", encodeLongMap(wellbeing.siteHardBlockUntilMs))
+                put("nsfwHardBlockUntilMs", wellbeing.nsfwHardBlockUntilMs)
             })
             put("notificationSettings", JSONObject().apply {
                 put("recapType", notificationSettings.recapType.name)
@@ -125,6 +129,7 @@ object SettingsBackupCodec {
                             }
                             put("canAccessInternet", r.canAccessInternet)
                             put("reminderType", r.reminderType.name)
+                            put("hardBlockUntilMs", r.hardBlockUntilMs)
                         },
                     )
                 }
@@ -185,6 +190,8 @@ object SettingsBackupCodec {
             includeGroupsActivePeriod = cObj.optBoolean("includeGroupsActivePeriod", false),
             includeShortsTimer = cObj.optBoolean("includeShortsTimer", false),
             includeBedtimeSchedule = cObj.optBoolean("includeBedtimeSchedule", false),
+            blockUninstallInSettings = cObj.optBoolean("blockUninstallInSettings", false),
+            hardLockedSettings = parseLongMap(cObj.optJSONObject("hardLockedSettings")),
         )
 
         val bObj = root.optJSONObject("bedtimeSchedule") ?: JSONObject()
@@ -213,6 +220,8 @@ object SettingsBackupCodec {
             blockNsfwSites = wObj.optBoolean("blockNsfwSites", false),
             blockedWebsites = parseStringList(wObj.optJSONArray("blockedWebsites")),
             nsfwWebsites = parseStringList(wObj.optJSONArray("nsfwWebsites")),
+            siteHardBlockUntilMs = parseLongMap(wObj.optJSONObject("siteHardBlockUntilMs")),
+            nsfwHardBlockUntilMs = wObj.optLong("nsfwHardBlockUntilMs", 0L),
         )
 
         val nObj = root.optJSONObject("notificationSettings") ?: JSONObject()
@@ -261,6 +270,7 @@ object SettingsBackupCodec {
                 },
                 canAccessInternet = obj.optBoolean("canAccessInternet", true),
                 reminderType = parseEnum(obj.optString("reminderType"), ReminderType.TOAST),
+                hardBlockUntilMs = obj.optLong("hardBlockUntilMs", 0L),
             )
         }
 
@@ -318,6 +328,23 @@ object SettingsBackupCodec {
     private fun parseStringList(array: JSONArray?): List<String> {
         if (array == null) return emptyList()
         return (0 until array.length()).map { array.optString(it, "") }.filter { it.isNotEmpty() }
+    }
+
+    private fun encodeLongMap(map: Map<String, Long>): JSONObject =
+        JSONObject().apply {
+            map.forEach { (k, v) -> put(k, v) }
+        }
+
+    private fun parseLongMap(obj: JSONObject?): Map<String, Long> {
+        if (obj == null) return emptyMap()
+        val result = LinkedHashMap<String, Long>()
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val value = obj.optLong(key, 0L)
+            if (value > 0L) result[key] = value
+        }
+        return result
     }
 
     private inline fun <reified T : Enum<T>> parseEnum(raw: String, fallback: T): T =

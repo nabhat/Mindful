@@ -31,6 +31,7 @@ import com.mindful.android.AppConstants.SETTINGS_PACKAGE
 import com.mindful.android.AppConstants.SNAPCHAT_PACKAGE
 import com.mindful.android.AppConstants.YOUTUBE_PACKAGE
 import com.mindful.android.R
+import com.mindful.android.domain.parental.HardBlockPolicy
 import com.mindful.android.enums.PlatformFeatures
 import com.mindful.android.helpers.device.PermissionsHelper
 import com.mindful.android.helpers.storage.SharedPrefsHelper
@@ -208,7 +209,11 @@ class MindfulAccessibilityService : AccessibilityService(), OnSharedPreferenceCh
         return wellbeing.blockedFeatures.isNotEmpty() ||
                 wellbeing.blockedWebsites.isNotEmpty() ||
                 wellbeing.nsfwWebsites.isNotEmpty() ||
-                wellbeing.blockNsfwSites
+                wellbeing.blockNsfwSites ||
+                HardBlockPolicy.shouldBlockSystemSettings(
+                    isAdminGranted = PermissionsHelper.getAndAskAdminPermission(this, false),
+                    controls = DeviceFeaturesManager.loadTamperControls(this),
+                )
     }
 
 
@@ -242,8 +247,12 @@ class MindfulAccessibilityService : AccessibilityService(), OnSharedPreferenceCh
             shortsPlatformPackages.clear()
             val pm = packageManager
 
-            // Check admin and add settings to blocked packages
-            if (PermissionsHelper.getAndAskAdminPermission(this, false)) {
+            // Check admin and tamper protection before adding settings to blocked packages
+            if (HardBlockPolicy.shouldBlockSystemSettings(
+                    isAdminGranted = PermissionsHelper.getAndAskAdminPermission(this, false),
+                    controls = DeviceFeaturesManager.loadTamperControls(this),
+                )
+            ) {
                 devicePlatformPackages.add(SETTINGS_PACKAGE)
             }
 
@@ -310,7 +319,9 @@ class MindfulAccessibilityService : AccessibilityService(), OnSharedPreferenceCh
 
     override fun onSharedPreferenceChanged(prefs: SharedPreferences, changedKey: String?) {
         changedKey?.let { key ->
-            if (key == SharedPrefsHelper.PREF_KEY_WELLBEING_SETTINGS) {
+            if (key == SharedPrefsHelper.PREF_KEY_WELLBEING_SETTINGS ||
+                key == SharedPrefsHelper.PREF_KEY_TAMPER_PROTECTION_CONTROLS
+            ) {
                 Log.d(TAG, "OnSharedPrefsChanged: Key changed = $changedKey")
                 wellbeing = SharedPrefsHelper.getSetWellBeingSettings(this, null)
                 refreshServiceConfig()

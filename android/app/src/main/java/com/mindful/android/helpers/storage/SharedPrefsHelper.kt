@@ -37,6 +37,7 @@ object SharedPrefsHelper {
     private var mListenablePrefs: SharedPreferences? = null
     private const val LISTENABLE_PREFS_BOX = "UniquePrefs"
     const val PREF_KEY_WELLBEING_SETTINGS: String = "wellBeingSettings"
+    const val PREF_KEY_TAMPER_PROTECTION_CONTROLS: String = "tamperProtectionControls"
 
     private var mCrashLogPrefs: SharedPreferences? = null
     private const val CRASH_LOG_PREFS_BOX = "CrashLogPrefs"
@@ -110,6 +111,18 @@ object SharedPrefsHelper {
                 .apply()
             return Wellbeing.fromJson(jsonWellBeing)
         }
+    }
+
+    fun getSetTamperProtectionJson(
+        context: Context,
+        jsonControls: String?,
+    ): String {
+        checkAndInitializeListenablePrefs(context)
+        if (jsonControls == null) {
+            return mListenablePrefs!!.getString(PREF_KEY_TAMPER_PROTECTION_CONTROLS, "{}") ?: "{}"
+        }
+        mListenablePrefs!!.edit().putString(PREF_KEY_TAMPER_PROTECTION_CONTROLS, jsonControls).apply()
+        return jsonControls
     }
 
 

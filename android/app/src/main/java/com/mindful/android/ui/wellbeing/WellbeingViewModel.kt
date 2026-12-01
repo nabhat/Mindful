@@ -1,5 +1,6 @@
 package com.mindful.android.ui.wellbeing
 
+import com.mindful.android.data.local.entities.ParentalControlsEntity
 import com.mindful.android.data.local.entities.WellbeingEntity
 import com.mindful.android.data.repository.WellbeingRepository
 import com.mindful.android.enums.PlatformFeatures
@@ -57,26 +58,42 @@ class WellbeingViewModel(
         }
     }
 
-    fun toggleBlockNsfwSites() {
+    fun toggleBlockNsfwSites(controls: ParentalControlsEntity = ParentalControlsEntity()) {
         execute {
-            val updated = repository.toggleBlockNsfwSites()
+            val updated = repository.toggleBlockNsfwSites(controls = controls)
             _uiState.update { it.copy(wellbeing = updated) }
         }
     }
 
-    fun addWebsite(rawInput: String, isNsfw: Boolean) {
+    fun lockNsfwSitesForDays(days: Int) {
+        execute {
+            val updated = repository.lockNsfwSitesForDays(days)
+            _uiState.update {
+                it.copy(
+                    wellbeing = updated,
+                    lastWebsiteMessage = "Locked adult site blocker for $days day(s).",
+                )
+            }
+        }
+    }
+
+    fun addWebsite(rawInput: String, isNsfw: Boolean, hardBlockDays: Int = 0) {
         execute {
             val addedHost = if (isNsfw) {
                 repository.addNsfwWebsite(rawInput)
             } else {
-                repository.addBlockedWebsite(rawInput)
+                repository.addBlockedWebsite(rawInput, hardBlockDays = hardBlockDays)
             }
             val refreshed = repository.loadWellbeing()
             _uiState.update {
                 it.copy(
                     wellbeing = refreshed,
                     lastWebsiteMessage = if (addedHost != null) {
-                        "Added $addedHost"
+                        if (hardBlockDays > 0 && !isNsfw) {
+                            "Hard-blocked $addedHost for $hardBlockDays day(s)."
+                        } else {
+                            "Added $addedHost"
+                        }
                     } else {
                         "Invalid or duplicate website"
                     },
@@ -85,9 +102,24 @@ class WellbeingViewModel(
         }
     }
 
-    fun removeBlockedWebsite(host: String) {
+    fun lockWebsiteForDays(host: String, days: Int) {
         execute {
-            val updated = repository.removeBlockedWebsite(host)
+            val updated = repository.lockWebsiteForDays(host, days)
+            _uiState.update {
+                it.copy(
+                    wellbeing = updated,
+                    lastWebsiteMessage = "Locked $host for $days day(s).",
+                )
+            }
+        }
+    }
+
+    fun removeBlockedWebsite(
+        host: String,
+        controls: ParentalControlsEntity = ParentalControlsEntity(),
+    ) {
+        execute {
+            val updated = repository.removeBlockedWebsite(host, controls = controls)
             _uiState.update { it.copy(wellbeing = updated) }
         }
     }

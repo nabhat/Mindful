@@ -156,6 +156,10 @@ class MindfulCoreController(
         SharedPrefsHelper.getSetWellBeingSettings(context, json)
     }
 
+    fun updateTamperProtectionJson(json: String) {
+        SharedPrefsHelper.getSetTamperProtectionJson(context, json)
+    }
+
     fun updateBedtimeScheduleJson(jsonBedtimeSettings: String) {
         val bedtimeSettings = BedtimeSchedule.fromJson(jsonBedtimeSettings)
         if (bedtimeSettings.isScheduleOn) {

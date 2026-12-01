@@ -264,6 +264,17 @@ class DashboardViewModel(
         }
     }
 
+    fun setAppHardBlockDays(appPackage: String, days: Int) {
+        execute {
+            val saved = restrictionsRepository.setAppHardBlockDays(appPackage, days)
+            _uiState.update { current ->
+                current.copy(
+                    restrictions = current.restrictions + (appPackage to saved),
+                )
+            }
+        }
+    }
+
     fun dispose() {
         ioExecutor.shutdown()
     }

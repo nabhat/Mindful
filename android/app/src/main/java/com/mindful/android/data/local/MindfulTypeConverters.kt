@@ -129,4 +129,27 @@ class MindfulTypeConverters {
     @TypeConverter
     fun toRecapType(ordinal: Int): RecapType =
         RecapType.entries.getOrElse(ordinal) { RecapType.SUMMERY_ONLY }
+
+    @TypeConverter
+    fun fromStringLongMap(value: Map<String, Long>?): String {
+        val obj = JSONObject()
+        value.orEmpty().forEach { (k, v) -> obj.put(k, v) }
+        return obj.toString()
+    }
+
+    @TypeConverter
+    fun toStringLongMap(raw: String?): Map<String, Long> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            val obj = JSONObject(raw)
+            val result = LinkedHashMap<String, Long>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val value = obj.optLong(key, 0L)
+                if (value > 0L) result[key] = value
+            }
+            result
+        }.getOrDefault(emptyMap())
+    }
 }

@@ -4,8 +4,13 @@ import android.content.Context
 import android.view.accessibility.AccessibilityNodeInfo
 import com.mindful.android.AppConstants.SYSTEM_SETTINGS_PACKAGE
 import com.mindful.android.R
+import com.mindful.android.data.local.entities.ParentalControlsEntity
+import com.mindful.android.domain.parental.HardBlockPolicy
+import com.mindful.android.domain.parental.HardLockedSetting
 import com.mindful.android.helpers.device.PermissionsHelper
+import com.mindful.android.helpers.storage.SharedPrefsHelper
 import com.mindful.android.models.Wellbeing
+import org.json.JSONObject
 
 class DeviceFeaturesManager(
     private val context: Context,
@@ -45,6 +50,11 @@ class DeviceFeaturesManager(
             context: Context,
             node: AccessibilityNodeInfo,
         ): Boolean {
+            val isAdmin = PermissionsHelper.getAndAskAdminPermission(context, false)
+            if (!HardBlockPolicy.shouldBlockSystemSettings(isAdmin, loadTamperControls(context))) {
+                return false
+            }
+
             val appName: String = context.getString(R.string.app_name)
 
             // Check for Admin section
@@ -60,10 +70,22 @@ class DeviceFeaturesManager(
                         node.findAccessibilityNodeInfosByText(appName)
                             .any { it.text == appName }
 
+            return isAdminSectionOpen || isAccessibilitySectionOpen
+        }
 
-
-            return (isAdminSectionOpen || isAccessibilitySectionOpen) &&
-                    PermissionsHelper.getAndAskAdminPermission(context, false)
+        fun loadTamperControls(context: Context): ParentalControlsEntity {
+            val raw = SharedPrefsHelper.getSetTamperProtectionJson(context, null)
+            val obj = runCatching { JSONObject(raw) }.getOrNull() ?: return ParentalControlsEntity()
+            val hardLockUntil = obj.optLong("parentalHardLockUntilMs", 0L)
+            return ParentalControlsEntity(
+                uninstallWindowTime = obj.optInt("uninstallWindowTime", 0),
+                blockUninstallInSettings = obj.optBoolean("blockUninstallInSettings", false),
+                hardLockedSettings = if (hardLockUntil > 0L) {
+                    mapOf(HardLockedSetting.PARENTAL_CONTROLS.key to hardLockUntil)
+                } else {
+                    emptyMap()
+                },
+            )
         }
     }
 }

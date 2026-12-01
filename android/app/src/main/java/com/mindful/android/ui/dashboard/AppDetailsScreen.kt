@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -42,11 +44,15 @@ import com.mindful.android.data.local.entities.AppRestrictionEntity
 import com.mindful.android.data.local.entities.AppUsageEntity
 import com.mindful.android.data.local.entities.ParentalControlsEntity
 import com.mindful.android.data.local.entities.RestrictionGroupEntity
+import com.mindful.android.domain.parental.HardBlockPolicy
 import com.mindful.android.domain.parental.InvincibleLockPolicy
 import com.mindful.android.enums.ReminderType
 import com.mindful.android.models.AppInfoItem
 import com.mindful.android.models.AppUsageMetrics
 import com.mindful.android.ui.routines.formatMinutesOfDay
+import com.mindful.android.ui.theme.MindfulCard
+import com.mindful.android.ui.theme.MindfulPillBadge
+import com.mindful.android.ui.theme.MindfulTokens
 import com.mindful.android.utils.DateTimeUtils
 import com.mindful.android.utils.Utils
 import java.text.SimpleDateFormat
@@ -68,6 +74,7 @@ fun AppDetailsScreen(
     restrictionGroups: List<RestrictionGroupEntity>,
     parentalControls: ParentalControlsEntity,
     onBack: () -> Unit,
+    onHardBlockDays: (Int) -> Unit = {},
     onSaveLimits: (
         timerSec: Int,
         launchLimit: Int,
@@ -78,9 +85,11 @@ fun AppDetailsScreen(
     ) -> Unit,
 ) {
     val context = LocalContext.current
+    val isHardBlocked = HardBlockPolicy.isActive(restriction.hardBlockUntilMs)
     val isTimerLocked = InvincibleLockPolicy.isAppTimerLocked(restriction, parentalControls)
     val isLaunchLimitLocked = InvincibleLockPolicy.isAppLaunchLimitLocked(restriction, parentalControls)
     val isActivePeriodLocked = InvincibleLockPolicy.isAppActivePeriodLocked(restriction, parentalControls)
+    var selectedHardBlockDays by remember { mutableIntStateOf(7) }
 
     var timerMinutes by remember(restriction) { mutableFloatStateOf((restriction.timerSec / 60).toFloat()) }
     var launchLimit by remember(restriction) { mutableFloatStateOf(restriction.launchLimit.toFloat()) }
@@ -213,9 +222,86 @@ fun AppDetailsScreen(
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
+        MindfulCard {
             Column(
-                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Outright App Blocker", style = MaterialTheme.typography.titleMedium)
+                    MindfulPillBadge(
+                        text = if (isHardBlocked) {
+                            HardBlockPolicy.formatRemaining(restriction.hardBlockUntilMs)
+                        } else {
+                            "FLEXIBLE"
+                        },
+                        color = if (isHardBlocked) MindfulTokens.RoseRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    text = if (isHardBlocked) {
+                        "Outright blocked until ${SimpleDateFormat("EEE, MMM d HH:mm", Locale.getDefault()).format(Date(restriction.hardBlockUntilMs))}. Other apps and settings stay editable."
+                    } else {
+                        "Immediately block opening this app for X days. Active hard blocks cannot be shortened early, while all other apps & settings remain editable."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    listOf(1, 3, 7, 14, 30).forEach { days ->
+                        FilterChip(
+                            selected = selectedHardBlockDays == days,
+                            onClick = { selectedHardBlockDays = days },
+                            label = { Text("${days}d") },
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedButton(
+                        onClick = { if (selectedHardBlockDays > 1) selectedHardBlockDays-- },
+                        enabled = !app.isImpSysApp && selectedHardBlockDays > 1,
+                    ) {
+                        Text("-")
+                    }
+                    Text(
+                        text = "$selectedHardBlockDays day(s)",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    OutlinedButton(
+                        onClick = { selectedHardBlockDays++ },
+                        enabled = !app.isImpSysApp,
+                    ) {
+                        Text("+")
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    Button(
+                        onClick = { onHardBlockDays(selectedHardBlockDays) },
+                        enabled = !app.isImpSysApp,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MindfulTokens.RoseRed,
+                            contentColor = MaterialTheme.colorScheme.onBackground,
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                    ) {
+                        Text(if (isHardBlocked) "Extend Block" else "Block ${selectedHardBlockDays}d")
+                    }
+                }
+            }
+        }
+
+        MindfulCard {
+            Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text("Restrictions", style = MaterialTheme.typography.titleMedium)

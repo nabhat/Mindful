@@ -123,6 +123,7 @@ object OverlayBuilder {
         val limitType = sheetView.findViewById<TextView>(R.id.overlay_sheet_limit_type)
         limitType.text = context.getString(
             when (state.type) {
+                RestrictionType.HARD_BLOCK -> R.string.app_paused_restriction_hard_block
                 RestrictionType.FOCUS -> R.string.app_paused_restriction_focus_mode
                 RestrictionType.BEDTIME -> R.string.app_paused_restriction_bedtime_mode
                 RestrictionType.LAUNCH_COUNT -> R.string.app_paused_restriction_launch_count
@@ -231,6 +232,9 @@ object OverlayBuilder {
         val isLimitExhausted = state.screenTimeUsed >= state.screenTimeLimit
 
         return when (state.type) {
+            RestrictionType.HARD_BLOCK ->
+                context.getString(R.string.app_paused_reason_hard_block)
+
             RestrictionType.FOCUS ->
                 context.getString(R.string.app_paused_reason_focus_session)
 

@@ -1,6 +1,7 @@
 package com.mindful.android.ui.controls
 
 import android.app.TimePickerDialog
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,23 +12,34 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.mindful.android.domain.parental.HardBlockPolicy
+import com.mindful.android.domain.parental.HardLockedSetting
 import com.mindful.android.ui.routines.formatMinutesOfDay
+import com.mindful.android.ui.theme.MindfulCard
+import com.mindful.android.ui.theme.MindfulPillBadge
+import com.mindful.android.ui.theme.MindfulTokens
 
 @Composable
 fun ParentalControlsSection(
     state: ParentalControlsUiState,
     authErrorMessage: String? = null,
     onToggleProtectedAccess: () -> Unit,
+    onToggleBlockUninstallInSettings: () -> Unit = {},
     onToggleInvincibleMode: () -> Unit,
     onSetUninstallWindowTime: (Int) -> Unit,
     onSetInvincibleWindowTime: (Int) -> Unit,
@@ -38,11 +50,17 @@ fun ParentalControlsSection(
     onToggleIncludeGroupsActivePeriod: () -> Unit,
     onToggleIncludeShortsTimer: () -> Unit,
     onToggleIncludeBedtimeSchedule: () -> Unit,
+    onLockSettingForDays: (HardLockedSetting, Int) -> Unit = { _, _ -> },
     onRequestAdmin: () -> Unit,
     onDisableAdmin: () -> Unit,
 ) {
     val context = LocalContext.current
     val controls = state.controls
+    val isParentalSettingsLocked = HardBlockPolicy.isSettingLocked(
+        controls = controls,
+        setting = HardLockedSetting.PARENTAL_CONTROLS,
+    )
+    var selectedLockDays by remember { mutableIntStateOf(7) }
 
     Column(
         modifier = Modifier
@@ -77,7 +95,12 @@ fun ParentalControlsSection(
                     }
                     Switch(
                         checked = controls.protectedAccess,
-                        onCheckedChange = { onToggleProtectedAccess() },
+                        onCheckedChange = {
+                            if (!(controls.protectedAccess && isParentalSettingsLocked)) {
+                                onToggleProtectedAccess()
+                            }
+                        },
+                        enabled = !(controls.protectedAccess && isParentalSettingsLocked),
                     )
                 }
 
@@ -103,7 +126,10 @@ fun ParentalControlsSection(
                         )
                     }
                     if (state.isAdminGranted) {
-                        OutlinedButton(onClick = onDisableAdmin) {
+                        OutlinedButton(
+                            onClick = onDisableAdmin,
+                            enabled = !isParentalSettingsLocked,
+                        ) {
                             Text("Disable")
                         }
                     } else {
@@ -111,6 +137,30 @@ fun ParentalControlsSection(
                             Text("Enable")
                         }
                     }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Block Settings Deactivation / Uninstall", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            text = "Blocks removing Device Admin or Accessibility in Android Settings outside the Uninstall Window.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = controls.blockUninstallInSettings,
+                        onCheckedChange = {
+                            if (!(controls.blockUninstallInSettings && isParentalSettingsLocked)) {
+                                onToggleBlockUninstallInSettings()
+                            }
+                        },
+                        enabled = !(controls.blockUninstallInSettings && isParentalSettingsLocked),
+                    )
                 }
 
                 OutlinedButton(
@@ -150,7 +200,12 @@ fun ParentalControlsSection(
                     }
                     Switch(
                         checked = controls.isInvincibleModeOn,
-                        onCheckedChange = { onToggleInvincibleMode() },
+                        onCheckedChange = {
+                            if (!(controls.isInvincibleModeOn && isParentalSettingsLocked)) {
+                                onToggleInvincibleMode()
+                            }
+                        },
+                        enabled = !(controls.isInvincibleModeOn && isParentalSettingsLocked),
                     )
                 }
 
@@ -179,6 +234,50 @@ fun ParentalControlsSection(
         InvincibleToggleRow("Group active periods", controls.includeGroupsActivePeriod, onToggleIncludeGroupsActivePeriod)
         InvincibleToggleRow("Short-content timer", controls.includeShortsTimer, onToggleIncludeShortsTimer)
         InvincibleToggleRow("Bedtime schedule", controls.includeBedtimeSchedule, onToggleIncludeBedtimeSchedule)
+
+        Text("Selective Setting Hard Locks (Regain Style)", style = MaterialTheme.typography.titleSmall)
+        Text(
+            text = "Hard-lock specific modules for X days so they cannot be tampered with while keeping all other settings editable.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(1, 3, 7, 14, 30).forEach { days ->
+                FilterChip(
+                    selected = selectedLockDays == days,
+                    onClick = { selectedLockDays = days },
+                    label = { Text("${days}d lock") },
+                )
+            }
+        }
+        HardLockedSetting.entries.forEach { setting ->
+            val untilMs = controls.hardLockedSettings[setting.key] ?: 0L
+            val locked = HardBlockPolicy.isActive(untilMs)
+            MindfulCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(setting.label, style = MaterialTheme.typography.titleSmall)
+                        MindfulPillBadge(
+                            text = if (locked) HardBlockPolicy.formatRemaining(untilMs) else "FLEXIBLE",
+                            color = if (locked) MindfulTokens.RoseRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    OutlinedButton(onClick = { onLockSettingForDays(setting, selectedLockDays) }) {
+                        Text(if (locked) "Extend ${selectedLockDays}d" else "Lock ${selectedLockDays}d")
+                    }
+                }
+            }
+        }
     }
 }
 

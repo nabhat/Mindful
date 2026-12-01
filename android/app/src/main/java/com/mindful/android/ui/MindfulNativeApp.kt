@@ -72,6 +72,8 @@ import com.mindful.android.ui.theme.MindfulSegmentedTabs
 import com.mindful.android.ui.theme.MindfulTokens
 import com.mindful.android.MindfulCoreController
 import com.mindful.android.domain.navigation.DeepLinkDestination
+import com.mindful.android.domain.parental.HardBlockPolicy
+import com.mindful.android.domain.parental.HardLockedSetting
 import com.mindful.android.enums.AppThemeMode
 import com.mindful.android.enums.DefaultHomeTab
 import com.mindful.android.ui.auth.AuthGateState
@@ -96,6 +98,7 @@ data class PermissionCheckItem(
     val title: String,
     val isGranted: () -> Boolean,
     val request: () -> Unit,
+    val revoke: (() -> Unit)? = null,
 )
 
 private enum class HomeNavTab(
@@ -415,6 +418,7 @@ fun MindfulNativeApp(
                                 onSortTypeChange = dashboardViewModel::updateSortType,
                                 onToggleIncludeUnused = dashboardViewModel::toggleIncludeUnused,
                                 onSelectApp = dashboardViewModel::selectAppForDetails,
+                                onHardBlockAppDays = dashboardViewModel::setAppHardBlockDays,
                                 onSaveAppLimits = dashboardViewModel::saveAppLimits,
                             )
                         } else {
@@ -454,9 +458,13 @@ fun MindfulNativeApp(
                         parentalControls = parentalState.controls,
                         onToggleFeature = wellbeingViewModel::toggleFeature,
                         onSetAllowedShortsTimeSec = wellbeingViewModel::setAllowedShortsTimeSec,
-                        onToggleBlockNsfwSites = wellbeingViewModel::toggleBlockNsfwSites,
+                        onToggleBlockNsfwSites = { wellbeingViewModel.toggleBlockNsfwSites(parentalState.controls) },
+                        onLockNsfwForDays = wellbeingViewModel::lockNsfwSitesForDays,
                         onAddWebsite = wellbeingViewModel::addWebsite,
-                        onRemoveBlockedWebsite = wellbeingViewModel::removeBlockedWebsite,
+                        onLockWebsiteForDays = wellbeingViewModel::lockWebsiteForDays,
+                        onRemoveBlockedWebsite = { host ->
+                            wellbeingViewModel.removeBlockedWebsite(host, parentalState.controls)
+                        },
                         onSetBedtimeStart = bedtimeViewModel::setStartTime,
                         onSetBedtimeEnd = bedtimeViewModel::setEndTime,
                         onToggleBedtimeDay = bedtimeViewModel::toggleDay,
@@ -480,14 +488,25 @@ fun MindfulNativeApp(
                         MindfulSegmentedTabs(
                             labels = listOf("Permissions", "Parental", "Settings"),
                             selectedIndex = setupSubTab,
-                            onSelect = { setupSubTab = it },
+                            onSelect = {
+                                setupSubTab = it
+                                if (it == 1) parentalControlsViewModel.refresh()
+                            },
                         )
                         when (setupSubTab) {
-                            0 -> PermissionsTab(controller = controller)
+                            0 -> PermissionsTab(
+                                controller = controller,
+                                canDisableAdmin = !HardBlockPolicy.isSettingLocked(
+                                    parentalState.controls,
+                                    HardLockedSetting.PARENTAL_CONTROLS,
+                                ),
+                                onPermissionsChanged = { parentalControlsViewModel.refresh() },
+                            )
                             1 -> ParentalControlsSection(
                                 state = parentalState,
                                 authErrorMessage = authGateState.errorMessage,
                                 onToggleProtectedAccess = onToggleProtectedAccess,
+                                onToggleBlockUninstallInSettings = parentalControlsViewModel::toggleBlockUninstallInSettings,
                                 onToggleInvincibleMode = parentalControlsViewModel::toggleInvincibleMode,
                                 onSetUninstallWindowTime = parentalControlsViewModel::setUninstallWindowTime,
                                 onSetInvincibleWindowTime = parentalControlsViewModel::setInvincibleWindowTime,
@@ -498,6 +517,7 @@ fun MindfulNativeApp(
                                 onToggleIncludeGroupsActivePeriod = parentalControlsViewModel::toggleIncludeGroupsActivePeriod,
                                 onToggleIncludeShortsTimer = parentalControlsViewModel::toggleIncludeShortsTimer,
                                 onToggleIncludeBedtimeSchedule = parentalControlsViewModel::toggleIncludeBedtimeSchedule,
+                                onLockSettingForDays = parentalControlsViewModel::lockSettingForDays,
                                 onRequestAdmin = parentalControlsViewModel::requestAdmin,
                                 onDisableAdmin = parentalControlsViewModel::disableAdmin,
                             )
@@ -649,7 +669,10 @@ private fun ProtectedAccessLockScreen(
     }
 }
 
-private fun buildPermissionItems(controller: MindfulCoreController): List<PermissionCheckItem> =
+private fun buildPermissionItems(
+    controller: MindfulCoreController,
+    canDisableAdmin: Boolean = true,
+): List<PermissionCheckItem> =
     listOf(
         PermissionCheckItem(
             title = "Usage Access",
@@ -695,16 +718,25 @@ private fun buildPermissionItems(controller: MindfulCoreController): List<Permis
             title = "Device Admin (Tamper Protection)",
             isGranted = { controller.getAndAskAdminPermission(false) },
             request = { controller.getAndAskAdminPermission(true) },
+            revoke = if (canDisableAdmin) {
+                { controller.disableDeviceAdmin() }
+            } else {
+                null
+            },
         ),
     )
 
 @Composable
-private fun PermissionsTab(controller: MindfulCoreController) {
+private fun PermissionsTab(
+    controller: MindfulCoreController,
+    canDisableAdmin: Boolean = true,
+    onPermissionsChanged: () -> Unit = {},
+) {
     var refreshTick by remember { mutableIntStateOf(0) }
     var quickTileMessage by remember { mutableStateOf<String?>(null) }
 
-    val permissions = remember(refreshTick, controller) {
-        buildPermissionItems(controller)
+    val permissions = remember(refreshTick, controller, canDisableAdmin) {
+        buildPermissionItems(controller, canDisableAdmin = canDisableAdmin)
     }
 
     Column(
@@ -775,10 +807,22 @@ private fun PermissionsTab(controller: MindfulCoreController) {
                             onClick = {
                                 item.request()
                                 refreshTick++
+                                onPermissionsChanged()
                             },
                             shape = RoundedCornerShape(10.dp),
                         ) {
                             Text("Grant")
+                        }
+                    } else if (item.revoke != null) {
+                        OutlinedButton(
+                            onClick = {
+                                item.revoke.invoke()
+                                refreshTick++
+                                onPermissionsChanged()
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                        ) {
+                            Text("Disable")
                         }
                     }
                 }

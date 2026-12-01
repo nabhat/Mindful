@@ -87,6 +87,11 @@ class RestrictionManager(
         // If no restrictions
         val restriction = appsRestrictions[packageName] ?: return null
 
+        // Outright X-day hard block takes immediate priority until expiry
+        if (restriction.hardBlockUntilMs > System.currentTimeMillis()) {
+            return RestrictionState(type = RestrictionType.HARD_BLOCK)
+        }
+
         // Increment and Check app launch count
         val launchCount = appsLaunchCount.getOrDefault(packageName, 0) + 1
         if ((restriction.launchLimit > 0) && (launchCount > restriction.launchLimit)) {

@@ -2,21 +2,68 @@ package com.mindful.android.data.repository
 
 import com.mindful.android.data.local.dao.UniqueConfigDao
 import com.mindful.android.data.local.entities.ParentalControlsEntity
+import com.mindful.android.domain.parental.HardBlockPolicy
+import com.mindful.android.domain.parental.HardLockedSetting
 
 /**
  * Manages persisted parental-control, tamper-protection, and invincible-mode preferences.
  */
 class ParentalControlsRepository(
     private val uniqueConfigDao: UniqueConfigDao,
+    private val onControlsUpdated: ((ParentalControlsEntity) -> Unit)? = null,
 ) {
     fun loadControls(): ParentalControlsEntity =
         uniqueConfigDao.loadParentalControls() ?: ParentalControlsEntity()
 
-    fun toggleProtectedAccess(): ParentalControlsEntity =
-        save(loadControls().let { it.copy(protectedAccess = !it.protectedAccess) })
+    fun toggleBlockUninstallInSettings(nowMs: Long = System.currentTimeMillis()): ParentalControlsEntity {
+        val current = loadControls()
+        if (current.blockUninstallInSettings &&
+            HardBlockPolicy.isSettingLocked(current, HardLockedSetting.PARENTAL_CONTROLS, nowMs)
+        ) {
+            return current
+        }
+        return save(current.copy(blockUninstallInSettings = !current.blockUninstallInSettings))
+    }
 
-    fun toggleInvincibleMode(): ParentalControlsEntity =
-        save(loadControls().let { it.copy(isInvincibleModeOn = !it.isInvincibleModeOn) })
+    fun lockSettingForDays(
+        setting: HardLockedSetting,
+        days: Int,
+        nowMs: Long = System.currentTimeMillis(),
+    ): ParentalControlsEntity {
+        val current = loadControls()
+        val requested = HardBlockPolicy.computeUntilMs(days, nowMs)
+        val merged = HardBlockPolicy.mergeMonotonic(
+            currentUntilMs = current.hardLockedSettings[setting.key] ?: 0L,
+            requestedUntilMs = requested,
+            nowMs = nowMs,
+        )
+        val nextMap = if (merged > 0L) {
+            current.hardLockedSettings + (setting.key to merged)
+        } else {
+            current.hardLockedSettings
+        }
+        return save(current.copy(hardLockedSettings = nextMap))
+    }
+
+    fun toggleProtectedAccess(nowMs: Long = System.currentTimeMillis()): ParentalControlsEntity {
+        val current = loadControls()
+        if (current.protectedAccess &&
+            HardBlockPolicy.isSettingLocked(current, HardLockedSetting.PARENTAL_CONTROLS, nowMs)
+        ) {
+            return current
+        }
+        return save(current.copy(protectedAccess = !current.protectedAccess))
+    }
+
+    fun toggleInvincibleMode(nowMs: Long = System.currentTimeMillis()): ParentalControlsEntity {
+        val current = loadControls()
+        if (current.isInvincibleModeOn &&
+            HardBlockPolicy.isSettingLocked(current, HardLockedSetting.PARENTAL_CONTROLS, nowMs)
+        ) {
+            return current
+        }
+        return save(current.copy(isInvincibleModeOn = !current.isInvincibleModeOn))
+    }
 
     fun setUninstallWindowTime(minutesFromMidnight: Int): ParentalControlsEntity =
         save(loadControls().copy(uninstallWindowTime = minutesFromMidnight))
@@ -47,6 +94,7 @@ class ParentalControlsRepository(
 
     private fun save(entity: ParentalControlsEntity): ParentalControlsEntity {
         uniqueConfigDao.saveParentalControls(entity)
+        onControlsUpdated?.invoke(entity)
         return entity
     }
 }

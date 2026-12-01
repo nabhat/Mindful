@@ -2,6 +2,8 @@ package com.mindful.android.ui.controls
 
 import com.mindful.android.data.local.entities.ParentalControlsEntity
 import com.mindful.android.data.repository.ParentalControlsRepository
+import com.mindful.android.domain.parental.HardBlockPolicy
+import com.mindful.android.domain.parental.HardLockedSetting
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,11 +49,22 @@ class ParentalControlsViewModel(
     }
 
     fun disableAdmin() {
-        disableAdminAction()
-        refresh()
+        execute {
+            val controls = repository.loadControls()
+            if (!HardBlockPolicy.isSettingLocked(controls, HardLockedSetting.PARENTAL_CONTROLS)) {
+                disableAdminAction()
+            }
+            _uiState.update {
+                it.copy(
+                    controls = controls,
+                    isAdminGranted = isAdminGrantedProvider(),
+                )
+            }
+        }
     }
 
     fun toggleProtectedAccess() = mutate { repository.toggleProtectedAccess() }
+    fun toggleBlockUninstallInSettings() = mutate { repository.toggleBlockUninstallInSettings() }
     fun toggleInvincibleMode() = mutate { repository.toggleInvincibleMode() }
     fun setUninstallWindowTime(minutes: Int) = mutate { repository.setUninstallWindowTime(minutes) }
     fun setInvincibleWindowTime(minutes: Int) = mutate { repository.setInvincibleWindowTime(minutes) }
@@ -62,6 +75,8 @@ class ParentalControlsViewModel(
     fun toggleIncludeGroupsActivePeriod() = mutate { repository.toggleIncludeGroupsActivePeriod() }
     fun toggleIncludeShortsTimer() = mutate { repository.toggleIncludeShortsTimer() }
     fun toggleIncludeBedtimeSchedule() = mutate { repository.toggleIncludeBedtimeSchedule() }
+    fun lockSettingForDays(setting: HardLockedSetting, days: Int) =
+        mutate { repository.lockSettingForDays(setting, days) }
 
     fun dispose() {
         ioExecutor.shutdown()

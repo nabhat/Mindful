@@ -17,34 +17,52 @@ object InvincibleLockPolicy {
         restriction: AppRestrictionEntity,
         controls: ParentalControlsEntity,
         nowTodMinutes: Int = DateTimeUtils.todayCalToTod(),
-    ): Boolean = restriction.timerSec > 0 && InvincibleWindowEvaluator.isModificationLocked(
-        isInvincibleModeOn = controls.isInvincibleModeOn,
-        isFeatureIncluded = controls.includeAppsTimer,
-        invincibleWindowStartTod = controls.invincibleWindowTime,
-        nowTodMinutes = nowTodMinutes,
-    )
+        nowMs: Long = System.currentTimeMillis(),
+    ): Boolean {
+        if (restriction.timerSec <= 0) return false
+        return HardBlockPolicy.isActive(restriction.hardBlockUntilMs, nowMs) ||
+            HardBlockPolicy.isSettingLocked(controls, HardLockedSetting.APP_TIMERS, nowMs) ||
+            InvincibleWindowEvaluator.isModificationLocked(
+                isInvincibleModeOn = controls.isInvincibleModeOn,
+                isFeatureIncluded = controls.includeAppsTimer,
+                invincibleWindowStartTod = controls.invincibleWindowTime,
+                nowTodMinutes = nowTodMinutes,
+            )
+    }
 
     fun isAppLaunchLimitLocked(
         restriction: AppRestrictionEntity,
         controls: ParentalControlsEntity,
         nowTodMinutes: Int = DateTimeUtils.todayCalToTod(),
-    ): Boolean = restriction.launchLimit > 0 && InvincibleWindowEvaluator.isModificationLocked(
-        isInvincibleModeOn = controls.isInvincibleModeOn,
-        isFeatureIncluded = controls.includeAppsLaunchLimit,
-        invincibleWindowStartTod = controls.invincibleWindowTime,
-        nowTodMinutes = nowTodMinutes,
-    )
+        nowMs: Long = System.currentTimeMillis(),
+    ): Boolean {
+        if (restriction.launchLimit <= 0) return false
+        return HardBlockPolicy.isActive(restriction.hardBlockUntilMs, nowMs) ||
+            HardBlockPolicy.isSettingLocked(controls, HardLockedSetting.APP_TIMERS, nowMs) ||
+            InvincibleWindowEvaluator.isModificationLocked(
+                isInvincibleModeOn = controls.isInvincibleModeOn,
+                isFeatureIncluded = controls.includeAppsLaunchLimit,
+                invincibleWindowStartTod = controls.invincibleWindowTime,
+                nowTodMinutes = nowTodMinutes,
+            )
+    }
 
     fun isAppActivePeriodLocked(
         restriction: AppRestrictionEntity,
         controls: ParentalControlsEntity,
         nowTodMinutes: Int = DateTimeUtils.todayCalToTod(),
-    ): Boolean = restriction.periodDurationInMins > 0 && InvincibleWindowEvaluator.isModificationLocked(
-        isInvincibleModeOn = controls.isInvincibleModeOn,
-        isFeatureIncluded = controls.includeAppsActivePeriod,
-        invincibleWindowStartTod = controls.invincibleWindowTime,
-        nowTodMinutes = nowTodMinutes,
-    )
+        nowMs: Long = System.currentTimeMillis(),
+    ): Boolean {
+        if (restriction.periodDurationInMins <= 0) return false
+        return HardBlockPolicy.isActive(restriction.hardBlockUntilMs, nowMs) ||
+            HardBlockPolicy.isSettingLocked(controls, HardLockedSetting.APP_TIMERS, nowMs) ||
+            InvincibleWindowEvaluator.isModificationLocked(
+                isInvincibleModeOn = controls.isInvincibleModeOn,
+                isFeatureIncluded = controls.includeAppsActivePeriod,
+                invincibleWindowStartTod = controls.invincibleWindowTime,
+                nowTodMinutes = nowTodMinutes,
+            )
+    }
 
     fun isGroupTimerLocked(
         group: RestrictionGroupEntity,
@@ -72,22 +90,32 @@ object InvincibleLockPolicy {
         wellbeing: WellbeingEntity,
         controls: ParentalControlsEntity,
         nowTodMinutes: Int = DateTimeUtils.todayCalToTod(),
-    ): Boolean = (wellbeing.allowedShortsTimeSec != 30 * 60 || wellbeing.blockedFeatures.isNotEmpty()) &&
-        InvincibleWindowEvaluator.isModificationLocked(
-            isInvincibleModeOn = controls.isInvincibleModeOn,
-            isFeatureIncluded = controls.includeShortsTimer,
-            invincibleWindowStartTod = controls.invincibleWindowTime,
-            nowTodMinutes = nowTodMinutes,
-        )
+        nowMs: Long = System.currentTimeMillis(),
+    ): Boolean {
+        val hasRule = wellbeing.allowedShortsTimeSec != 30 * 60 || wellbeing.blockedFeatures.isNotEmpty()
+        if (!hasRule) return false
+        return HardBlockPolicy.isSettingLocked(controls, HardLockedSetting.SHORTS_BLOCKING, nowMs) ||
+            InvincibleWindowEvaluator.isModificationLocked(
+                isInvincibleModeOn = controls.isInvincibleModeOn,
+                isFeatureIncluded = controls.includeShortsTimer,
+                invincibleWindowStartTod = controls.invincibleWindowTime,
+                nowTodMinutes = nowTodMinutes,
+            )
+    }
 
     fun isBedtimeLocked(
         schedule: BedtimeScheduleEntity,
         controls: ParentalControlsEntity,
         nowTodMinutes: Int = DateTimeUtils.todayCalToTod(),
-    ): Boolean = schedule.isScheduleOn && InvincibleWindowEvaluator.isModificationLocked(
-        isInvincibleModeOn = controls.isInvincibleModeOn,
-        isFeatureIncluded = controls.includeBedtimeSchedule,
-        invincibleWindowStartTod = controls.invincibleWindowTime,
-        nowTodMinutes = nowTodMinutes,
-    )
+        nowMs: Long = System.currentTimeMillis(),
+    ): Boolean {
+        if (!schedule.isScheduleOn) return false
+        return HardBlockPolicy.isSettingLocked(controls, HardLockedSetting.BEDTIME_SCHEDULE, nowMs) ||
+            InvincibleWindowEvaluator.isModificationLocked(
+                isInvincibleModeOn = controls.isInvincibleModeOn,
+                isFeatureIncluded = controls.includeBedtimeSchedule,
+                invincibleWindowStartTod = controls.invincibleWindowTime,
+                nowTodMinutes = nowTodMinutes,
+            )
+    }
 }

@@ -1,6 +1,7 @@
 package com.mindful.android.enums
 
 enum class RestrictionType {
+    HARD_BLOCK,
     FOCUS,
     BEDTIME,
     LAUNCH_COUNT,

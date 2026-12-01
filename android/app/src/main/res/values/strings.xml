@@ -43,6 +43,9 @@
     <string name="app_paused_reason_group_timer_out" comment="Group name as placeholder" formatted="true">You\'ve reached the total time limit for the \'%s\' group today. Take a break and recharge your focus.</string>
     <string name="app_paused_reason_group_active_period_over" formatted="true">Apps in the \'%s\' group are currently paused as it\'s outside your set active hours. Use this opportunity to recharge or focus on your tasks, and return during the designated time.</string>
 
+    <string name="app_paused_reason_hard_block">This app is locked under your multi-day Hard Block commitment. Other settings stay flexible until the countdown finishes.</string>
+    <string name="app_paused_restriction_hard_block">Hard block</string>
+
     <string name="app_paused_restriction_focus_mode">Focus mode</string>
     <string name="app_paused_restriction_bedtime_mode">Bedtime mode</string>
     <string name="app_paused_restriction_launch_count">Launch count</string>

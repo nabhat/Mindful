@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import com.mindful.android.data.local.MindfulDatabase
 import com.mindful.android.data.repository.AppRestrictionsRepository
 import com.mindful.android.data.repository.BedtimeRepository
@@ -44,6 +45,7 @@ import com.mindful.android.data.repository.SharedPrefsCrashLogStore
 import com.mindful.android.data.repository.WellbeingRepository
 import com.mindful.android.domain.navigation.DeepLinkDestination
 import com.mindful.android.domain.navigation.MindfulDeepLinkParser
+import com.mindful.android.domain.parental.HardLockedSetting
 import com.mindful.android.helpers.AlarmTasksSchedulingHelper.scheduleMidnightResetTask
 import com.mindful.android.helpers.device.NotificationHelper
 import com.mindful.android.helpers.storage.SharedPrefsHelper
@@ -142,16 +144,29 @@ class MainActivity : AppCompatActivity() {
                 syncTarget = ControllerGroupsServiceSyncTarget(coreController),
             ),
         )
-        val parentalControlsRepository = ParentalControlsRepository(database.uniqueConfigDao())
+        val syncTamperProtection: (com.mindful.android.data.local.entities.ParentalControlsEntity) -> Unit = { controls ->
+            val payload = JSONObject().apply {
+                put("blockUninstallInSettings", controls.blockUninstallInSettings)
+                put("uninstallWindowTime", controls.uninstallWindowTime)
+                put("parentalHardLockUntilMs", controls.hardLockedSettings[HardLockedSetting.PARENTAL_CONTROLS.key] ?: 0L)
+            }.toString()
+            coreController.updateTamperProtectionJson(payload)
+        }
+        val parentalControlsRepository = ParentalControlsRepository(
+            uniqueConfigDao = database.uniqueConfigDao(),
+            onControlsUpdated = syncTamperProtection,
+        )
         parentalControlsViewModel = ParentalControlsViewModel(
             repository = parentalControlsRepository,
             isAdminGrantedProvider = { coreController.getAndAskAdminPermission(false) },
             requestAdminPermissionAction = { coreController.getAndAskAdminPermission(true) },
             disableAdminAction = { coreController.disableDeviceAdmin() },
         )
-        val initialProtectedAccess = runBlocking(Dispatchers.IO) {
-            parentalControlsRepository.loadControls().protectedAccess
+        val initialControls = runBlocking(Dispatchers.IO) {
+            parentalControlsRepository.loadControls()
         }
+        syncTamperProtection(initialControls)
+        val initialProtectedAccess = initialControls.protectedAccess
         lateinit var authHelper: BiometricAuthHelper
         protectedAccessController = ProtectedAccessController(
             initialProtectedAccess = initialProtectedAccess,
