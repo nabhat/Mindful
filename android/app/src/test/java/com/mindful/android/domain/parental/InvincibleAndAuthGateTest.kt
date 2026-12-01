@@ -57,6 +57,26 @@ class InvincibleAndAuthGateTest {
     }
 
     @Test
+    fun invincibleLockPolicy_locksActiveAppPeriodOutsideWindow() {
+        val controls = ParentalControlsEntity(
+            isInvincibleModeOn = true,
+            invincibleWindowTime = 540,
+            includeAppsActivePeriod = true,
+        )
+        val noPeriod = AppRestrictionEntity("com.a", periodDurationInMins = 0)
+        val withPeriod = AppRestrictionEntity(
+            appPackage = "com.a",
+            activePeriodStart = 480,
+            activePeriodEnd = 1020,
+            periodDurationInMins = 540,
+        )
+
+        assertFalse(InvincibleLockPolicy.isAppActivePeriodLocked(noPeriod, controls, nowTodMinutes = 800))
+        assertTrue(InvincibleLockPolicy.isAppActivePeriodLocked(withPeriod, controls, nowTodMinutes = 800))
+        assertFalse(InvincibleLockPolicy.isAppActivePeriodLocked(withPeriod, controls, nowTodMinutes = 545))
+    }
+
+    @Test
     fun protectedAccessController_requiresAuthWhenEnabledAndUnlocksOnSuccess() {
         var promptCount = 0
         val controller = ProtectedAccessController(

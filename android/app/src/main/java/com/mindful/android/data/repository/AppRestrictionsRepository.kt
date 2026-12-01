@@ -59,13 +59,25 @@ class AppRestrictionsRepository(
         launchLimit: Int,
         reminderType: ReminderType,
         canAccessInternet: Boolean,
+        activePeriodStart: Int? = null,
+        activePeriodEnd: Int? = null,
     ): AppRestrictionEntity {
         val current = getOrDefault(appPackage)
+        val resolvedStart = activePeriodStart ?: current.activePeriodStart
+        val resolvedEnd = activePeriodEnd ?: current.activePeriodEnd
+        val resolvedDuration = if (activePeriodStart != null && activePeriodEnd != null) {
+            computePeriodDurationMinutes(resolvedStart, resolvedEnd)
+        } else {
+            current.periodDurationInMins
+        }
         val updated = current.copy(
             timerSec = timerSec.coerceAtLeast(0),
             launchLimit = launchLimit.coerceAtLeast(0),
             reminderType = reminderType,
             canAccessInternet = canAccessInternet,
+            activePeriodStart = resolvedStart,
+            activePeriodEnd = resolvedEnd,
+            periodDurationInMins = resolvedDuration,
         )
         dao.upsert(updated)
         syncAllToServices()

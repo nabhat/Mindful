@@ -77,4 +77,36 @@ class AppRestrictionsRepositoryTest {
         repository.switchInternetAccess("com.reddit", canAccessInternet = true)
         assertTrue(syncedInternetBlocked.isEmpty())
     }
+
+    @Test
+    fun saveLimits_updatesActivePeriodAndSyncsBothTrackerAndVpn() {
+        val saved = repository.saveLimits(
+            appPackage = "com.reddit",
+            timerSec = 1200,
+            launchLimit = 3,
+            reminderType = ReminderType.NOTIFICATION,
+            canAccessInternet = false,
+            activePeriodStart = 540,
+            activePeriodEnd = 1080,
+        )
+
+        assertEquals(540, saved.activePeriodStart)
+        assertEquals(1080, saved.activePeriodEnd)
+        assertEquals(540, saved.periodDurationInMins)
+        assertEquals(setOf("com.reddit"), syncedRestrictions.keys)
+        assertEquals(setOf("com.reddit"), syncedInternetBlocked)
+
+        val cleared = repository.saveLimits(
+            appPackage = "com.reddit",
+            timerSec = 0,
+            launchLimit = 0,
+            reminderType = ReminderType.TOAST,
+            canAccessInternet = true,
+            activePeriodStart = 0,
+            activePeriodEnd = 0,
+        )
+        assertEquals(0, cleared.periodDurationInMins)
+        assertTrue(syncedRestrictions.isEmpty())
+        assertTrue(syncedInternetBlocked.isEmpty())
+    }
 }

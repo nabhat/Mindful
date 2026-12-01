@@ -35,6 +35,17 @@ object InvincibleLockPolicy {
         nowTodMinutes = nowTodMinutes,
     )
 
+    fun isAppActivePeriodLocked(
+        restriction: AppRestrictionEntity,
+        controls: ParentalControlsEntity,
+        nowTodMinutes: Int = DateTimeUtils.todayCalToTod(),
+    ): Boolean = restriction.periodDurationInMins > 0 && InvincibleWindowEvaluator.isModificationLocked(
+        isInvincibleModeOn = controls.isInvincibleModeOn,
+        isFeatureIncluded = controls.includeAppsActivePeriod,
+        invincibleWindowStartTod = controls.invincibleWindowTime,
+        nowTodMinutes = nowTodMinutes,
+    )
+
     fun isGroupTimerLocked(
         group: RestrictionGroupEntity,
         controls: ParentalControlsEntity,

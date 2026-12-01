@@ -148,7 +148,7 @@ fun MindfulNativeApp(
             is DeepLinkDestination.AppDetails -> {
                 selectedTab = HomeNavTab.APPS.ordinal
                 appsSubTab = 0
-                dashboardViewModel.updateSearchQuery(deepLinkDestination.packageName)
+                dashboardViewModel.selectAppForDetails(deepLinkDestination.packageName)
             }
 
             DeepLinkDestination.Focus -> selectedTab = HomeNavTab.FOCUS.ordinal
@@ -270,9 +270,11 @@ fun MindfulNativeApp(
                             AppsUsageTab(
                                 state = dashboardState,
                                 parentalControls = parentalState.controls,
+                                restrictionGroups = groupsState.groups,
                                 onSearchQueryChange = dashboardViewModel::updateSearchQuery,
                                 onSortTypeChange = dashboardViewModel::updateSortType,
                                 onToggleIncludeUnused = dashboardViewModel::toggleIncludeUnused,
+                                onSelectApp = dashboardViewModel::selectAppForDetails,
                                 onSaveAppLimits = dashboardViewModel::saveAppLimits,
                             )
                         } else {

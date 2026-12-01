@@ -2,6 +2,7 @@ package com.mindful.android.ui.dashboard
 
 import com.mindful.android.data.local.FakeAppRestrictionDao
 import com.mindful.android.data.local.FakeUniqueConfigDao
+import com.mindful.android.data.local.entities.AppUsageEntity
 import com.mindful.android.data.local.entities.SharedUniqueDataEntity
 import com.mindful.android.data.repository.AppRestrictionsRepository
 import com.mindful.android.data.repository.NativeServiceSyncTarget
@@ -68,6 +69,16 @@ class DashboardViewModelTest {
             override fun loadShortsScreenTimeMs(): Long = 420_000L
             override fun loadExcludedPackages(): Set<String> =
                 uniqueConfigDao.loadSharedUniqueData()?.excludedApps?.toSet() ?: emptySet()
+
+            override fun loadPackageUsageHistory(packageName: String, days: Int): List<AppUsageEntity> =
+                if (packageName == "com.youtube") {
+                    listOf(
+                        AppUsageEntity("com.youtube", dateMs = 200L, screenTimeSec = 600, mobileDataKb = 40, wifiDataKb = 80),
+                        AppUsageEntity("com.youtube", dateMs = 100L, screenTimeSec = 300, mobileDataKb = 10, wifiDataKb = 20),
+                    )
+                } else {
+                    emptyList()
+                }
         }
 
         val vm = DashboardViewModel(
@@ -101,5 +112,24 @@ class DashboardViewModelTest {
         assertEquals(900, vm.uiState.value.restrictions["com.youtube"]?.timerSec)
         assertEquals(900, lastSyncedRestrictions["com.youtube"]?.timerSec)
         assertEquals(setOf("com.youtube"), lastSyncedBlockedApps)
+
+        vm.selectAppForDetails("com.youtube")
+        assertEquals("com.youtube", vm.uiState.value.selectedAppPackage)
+        assertEquals(listOf(100L, 200L), vm.uiState.value.selectedAppHistory.map { it.dateMs })
+
+        vm.saveAppLimits(
+            appPackage = "com.youtube",
+            timerSec = 900,
+            launchLimit = 4,
+            reminderType = ReminderType.TOAST,
+            canAccessInternet = false,
+            activePeriodStart = 540,
+            activePeriodEnd = 1020,
+        )
+        assertEquals(480, vm.uiState.value.restrictions["com.youtube"]?.periodDurationInMins)
+
+        vm.selectAppForDetails(null)
+        assertEquals(null, vm.uiState.value.selectedAppPackage)
+        assertEquals(emptyList<AppUsageEntity>(), vm.uiState.value.selectedAppHistory)
     }
 }

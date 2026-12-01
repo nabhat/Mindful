@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mindful.android.data.local.entities.AppRestrictionEntity
 import com.mindful.android.data.local.entities.ParentalControlsEntity
+import com.mindful.android.data.local.entities.RestrictionGroupEntity
 import com.mindful.android.domain.parental.InvincibleLockPolicy
 import com.mindful.android.domain.usage.UsageSortType
 import com.mindful.android.enums.ReminderType
@@ -53,18 +54,50 @@ import kotlin.math.roundToInt
 fun AppsUsageTab(
     state: DashboardUiState,
     parentalControls: ParentalControlsEntity = ParentalControlsEntity(),
+    restrictionGroups: List<RestrictionGroupEntity> = emptyList(),
     onSearchQueryChange: (String) -> Unit,
     onSortTypeChange: (UsageSortType) -> Unit,
     onToggleIncludeUnused: () -> Unit,
+    onSelectApp: (String?) -> Unit = {},
     onSaveAppLimits: (
         appPackage: String,
         timerSec: Int,
         launchLimit: Int,
         reminderType: ReminderType,
         canAccessInternet: Boolean,
+        activePeriodStart: Int,
+        activePeriodEnd: Int,
     ) -> Unit,
 ) {
-    var editingApp by remember { mutableStateOf<AppInfoItem?>(null) }
+    val selectedPackage = state.selectedAppPackage
+    if (selectedPackage != null) {
+        val targetApp = state.allApps.firstOrNull { it.packageName == selectedPackage }
+            ?: AppInfoItem(name = selectedPackage, packageName = selectedPackage, isImpSysApp = false)
+        val existing = state.restrictions[selectedPackage]
+            ?: AppRestrictionEntity(appPackage = selectedPackage)
+        AppDetailsScreen(
+            app = targetApp,
+            todayUsage = state.usagesByPackage[selectedPackage] ?: AppUsageMetrics(),
+            launchesToday = state.launchCounts[selectedPackage] ?: 0,
+            history = state.selectedAppHistory,
+            restriction = existing,
+            restrictionGroups = restrictionGroups,
+            parentalControls = parentalControls,
+            onBack = { onSelectApp(null) },
+            onSaveLimits = { timerSec, launchLimit, reminderType, canAccessInternet, activePeriodStart, activePeriodEnd ->
+                onSaveAppLimits(
+                    selectedPackage,
+                    timerSec,
+                    launchLimit,
+                    reminderType,
+                    canAccessInternet,
+                    activePeriodStart,
+                    activePeriodEnd,
+                )
+            },
+        )
+        return
+    }
 
     Column(
         modifier = Modifier
@@ -132,33 +165,11 @@ fun AppsUsageTab(
                         usage = usage,
                         launches = launches,
                         restriction = restriction,
-                        onClick = { editingApp = app },
+                        onClick = { onSelectApp(app.packageName) },
                     )
                 }
             }
         }
-    }
-
-    editingApp?.let { targetApp ->
-        val existing = state.restrictions[targetApp.packageName]
-            ?: AppRestrictionEntity(appPackage = targetApp.packageName)
-        AppLimitEditorDialog(
-            app = targetApp,
-            existing = existing,
-            isTimerLocked = InvincibleLockPolicy.isAppTimerLocked(existing, parentalControls),
-            isLaunchLimitLocked = InvincibleLockPolicy.isAppLaunchLimitLocked(existing, parentalControls),
-            onDismiss = { editingApp = null },
-            onSave = { timerSec, launchLimit, reminderType, canAccessInternet ->
-                onSaveAppLimits(
-                    targetApp.packageName,
-                    timerSec,
-                    launchLimit,
-                    reminderType,
-                    canAccessInternet,
-                )
-                editingApp = null
-            },
-        )
     }
 }
 
@@ -215,7 +226,7 @@ private fun AppUsageRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (restriction != null && (restriction.timerSec > 0 || restriction.launchLimit > 0 || !restriction.canAccessInternet)) {
+                if (restriction != null && (restriction.timerSec > 0 || restriction.launchLimit > 0 || restriction.periodDurationInMins > 0 || !restriction.canAccessInternet)) {
                     Text(
                         text = buildList {
                             if (restriction.timerSec > 0) {
@@ -223,6 +234,9 @@ private fun AppUsageRow(
                             }
                             if (restriction.launchLimit > 0) {
                                 add("Max ${restriction.launchLimit} launches")
+                            }
+                            if (restriction.periodDurationInMins > 0) {
+                                add("Active period")
                             }
                             if (!restriction.canAccessInternet) {
                                 add("Internet blocked")
@@ -235,117 +249,4 @@ private fun AppUsageRow(
             }
         }
     }
-}
-
-@Composable
-private fun AppLimitEditorDialog(
-    app: AppInfoItem,
-    existing: AppRestrictionEntity,
-    isTimerLocked: Boolean,
-    isLaunchLimitLocked: Boolean,
-    onDismiss: () -> Unit,
-    onSave: (
-        timerSec: Int,
-        launchLimit: Int,
-        reminderType: ReminderType,
-        canAccessInternet: Boolean,
-    ) -> Unit,
-) {
-    var timerMinutes by remember(existing) { mutableFloatStateOf((existing.timerSec / 60).toFloat()) }
-    var launchLimit by remember(existing) { mutableFloatStateOf(existing.launchLimit.toFloat()) }
-    var reminderType by remember(existing) { mutableStateOf(existing.reminderType) }
-    var canAccessInternet by remember(existing) { mutableStateOf(existing.canAccessInternet) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(app.name) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (isTimerLocked || isLaunchLimitLocked) {
-                    Text(
-                        text = "Locked by Invincible Mode",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                Text(
-                    text = if (timerMinutes.roundToInt() == 0) {
-                        "Daily timer: Off"
-                    } else {
-                        "Daily timer: ${DateTimeUtils.minutesToTimeStr(timerMinutes.roundToInt())}"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Slider(
-                    value = timerMinutes,
-                    onValueChange = { if (!isTimerLocked) timerMinutes = it },
-                    enabled = !isTimerLocked,
-                    valueRange = 0f..180f,
-                    steps = 35,
-                )
-
-                Text(
-                    text = if (launchLimit.roundToInt() == 0) {
-                        "Launch limit: Off"
-                    } else {
-                        "Launch limit: ${launchLimit.roundToInt()} / day"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Slider(
-                    value = launchLimit,
-                    onValueChange = { if (!isLaunchLimitLocked) launchLimit = it },
-                    enabled = !isLaunchLimitLocked,
-                    valueRange = 0f..50f,
-                    steps = 49,
-                )
-
-                Text("Reminder style", style = MaterialTheme.typography.labelMedium)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    ReminderType.entries.forEach { option ->
-                        FilterChip(
-                            selected = reminderType == option,
-                            onClick = { reminderType = option },
-                            label = { Text(option.name.lowercase().replace('_', ' ')) },
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(2.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Allow internet access", style = MaterialTheme.typography.bodyMedium)
-                    Switch(
-                        checked = canAccessInternet,
-                        onCheckedChange = { canAccessInternet = it },
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    onSave(
-                        timerMinutes.roundToInt() * 60,
-                        launchLimit.roundToInt(),
-                        reminderType,
-                        canAccessInternet,
-                    )
-                },
-            ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        },
-    )
 }

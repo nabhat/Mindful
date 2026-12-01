@@ -4,6 +4,7 @@ import android.util.Base64
 import com.mindful.android.MindfulCoreController
 import com.mindful.android.data.local.MindfulDatabase
 import com.mindful.android.data.local.entities.AppRestrictionEntity
+import com.mindful.android.data.local.entities.AppUsageEntity
 import com.mindful.android.data.repository.AppRestrictionsRepository
 import com.mindful.android.domain.usage.AppUsageFilter
 import com.mindful.android.domain.usage.UsageSortType
@@ -24,6 +25,7 @@ interface DashboardDataSource {
     fun loadLaunchCounts(): Map<String, Int>
     fun loadShortsScreenTimeMs(): Long
     fun loadExcludedPackages(): Set<String>
+    fun loadPackageUsageHistory(packageName: String, days: Int = 7): List<AppUsageEntity> = emptyList()
 }
 
 class ControllerDashboardDataSource(
@@ -87,6 +89,20 @@ class ControllerDashboardDataSource(
 
     override fun loadExcludedPackages(): Set<String> =
         database.uniqueConfigDao().loadSharedUniqueData()?.excludedApps?.toSet() ?: emptySet()
+
+    override fun loadPackageUsageHistory(packageName: String, days: Int): List<AppUsageEntity> {
+        val endMs = System.currentTimeMillis()
+        val startMs = Calendar.getInstance().apply {
+            timeInMillis = endMs
+            add(Calendar.DAY_OF_YEAR, -(days - 1).coerceAtLeast(0))
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        return database.appUsageDao().fetchForPackageInRange(packageName, startMs, endMs)
+            .sortedBy { it.dateMs }
+    }
 }
 
 data class DashboardUiState(
@@ -98,6 +114,8 @@ data class DashboardUiState(
     val launchCounts: Map<String, Int> = emptyMap(),
     val shortsScreenTimeMs: Long = 0L,
     val restrictions: Map<String, AppRestrictionEntity> = emptyMap(),
+    val selectedAppPackage: String? = null,
+    val selectedAppHistory: List<AppUsageEntity> = emptyList(),
     val searchQuery: String = "",
     val sortType: UsageSortType = UsageSortType.SCREEN_USAGE,
     val includeUnused: Boolean = false,
@@ -199,12 +217,33 @@ class DashboardViewModel(
         }
     }
 
+    fun selectAppForDetails(packageName: String?) {
+        if (packageName.isNullOrBlank()) {
+            _uiState.update { it.copy(selectedAppPackage = null, selectedAppHistory = emptyList()) }
+            return
+        }
+        _uiState.update { it.copy(selectedAppPackage = packageName) }
+        execute {
+            val history = dataSource.loadPackageUsageHistory(packageName, days = 7)
+                .sortedBy { it.dateMs }
+            _uiState.update { current ->
+                if (current.selectedAppPackage == packageName) {
+                    current.copy(selectedAppHistory = history)
+                } else {
+                    current
+                }
+            }
+        }
+    }
+
     fun saveAppLimits(
         appPackage: String,
         timerSec: Int,
         launchLimit: Int,
         reminderType: ReminderType,
         canAccessInternet: Boolean,
+        activePeriodStart: Int? = null,
+        activePeriodEnd: Int? = null,
     ) {
         execute {
             val saved = restrictionsRepository.saveLimits(
@@ -213,6 +252,8 @@ class DashboardViewModel(
                 launchLimit = launchLimit,
                 reminderType = reminderType,
                 canAccessInternet = canAccessInternet,
+                activePeriodStart = activePeriodStart,
+                activePeriodEnd = activePeriodEnd,
             )
             _uiState.update { current ->
                 current.copy(
