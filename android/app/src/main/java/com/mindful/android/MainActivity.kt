@@ -17,13 +17,19 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import com.mindful.android.data.local.MindfulDatabase
+import com.mindful.android.data.repository.AppRestrictionsRepository
+import com.mindful.android.data.repository.MindfulControllerSyncTarget
 import com.mindful.android.helpers.AlarmTasksSchedulingHelper.scheduleMidnightResetTask
 import com.mindful.android.helpers.device.NotificationHelper
 import com.mindful.android.helpers.storage.SharedPrefsHelper
 import com.mindful.android.ui.MindfulNativeApp
+import com.mindful.android.ui.dashboard.ControllerDashboardDataSource
+import com.mindful.android.ui.dashboard.DashboardViewModel
 
 class MainActivity : AppCompatActivity() {
     private lateinit var coreController: MindfulCoreController
+    private lateinit var dashboardViewModel: DashboardViewModel
     private lateinit var vpnPermissionLauncher: ActivityResultLauncher<Intent>
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,6 +53,16 @@ class MainActivity : AppCompatActivity() {
             vpnPermLauncher = vpnPermissionLauncher
         )
 
+        val database = MindfulDatabase.getInstance(this)
+        val restrictionsRepository = AppRestrictionsRepository(
+            dao = database.appRestrictionDao(),
+            syncTarget = MindfulControllerSyncTarget(coreController),
+        )
+        dashboardViewModel = DashboardViewModel(
+            dataSource = ControllerDashboardDataSource(coreController, database),
+            restrictionsRepository = restrictionsRepository,
+        )
+
         // Schedule midnight 12 task if already not scheduled
         scheduleMidnightResetTask(this, true)
 
@@ -58,12 +74,14 @@ class MainActivity : AppCompatActivity() {
         setContent {
             MindfulNativeApp(
                 controller = coreController,
+                dashboardViewModel = dashboardViewModel,
                 isSelfRestart = isSelfRestart,
             )
         }
     }
 
     override fun onDestroy() {
+        dashboardViewModel.dispose()
         coreController.dispose()
         super.onDestroy()
     }

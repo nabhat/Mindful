@@ -3,20 +3,23 @@ package com.mindful.android.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -24,6 +27,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.mindful.android.MindfulCoreController
+import com.mindful.android.ui.dashboard.AppsUsageTab
+import com.mindful.android.ui.dashboard.DashboardTab
+import com.mindful.android.ui.dashboard.DashboardViewModel
 
 data class PermissionCheckItem(
     val title: String,
@@ -31,12 +37,69 @@ data class PermissionCheckItem(
     val request: () -> Unit,
 )
 
+private enum class HomeNavTab(val label: String) {
+    DASHBOARD("Dashboard"),
+    APPS("Apps & Limits"),
+    PERMISSIONS("Permissions"),
+}
+
 @Composable
 fun MindfulNativeApp(
     controller: MindfulCoreController,
+    dashboardViewModel: DashboardViewModel,
     isSelfRestart: Boolean,
 ) {
-    var refreshTick by remember { mutableStateOf(0) }
+    var selectedTab by remember { mutableIntStateOf(0) }
+    val dashboardState by dashboardViewModel.uiState.collectAsState()
+
+    MaterialTheme {
+        Scaffold(
+            bottomBar = {
+                NavigationBar {
+                    HomeNavTab.entries.forEachIndexed { index, tab ->
+                        NavigationBarItem(
+                            selected = selectedTab == index,
+                            onClick = { selectedTab = index },
+                            icon = { Text(tab.label.take(1)) },
+                            label = { Text(tab.label) },
+                        )
+                    }
+                }
+            },
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            ) {
+                when (HomeNavTab.entries[selectedTab]) {
+                    HomeNavTab.DASHBOARD -> DashboardTab(
+                        state = dashboardState,
+                        isSelfRestart = isSelfRestart,
+                        onRefresh = { dashboardViewModel.refresh() },
+                        onOpenAppsTab = { selectedTab = HomeNavTab.APPS.ordinal },
+                        onOpenPermissionsTab = { selectedTab = HomeNavTab.PERMISSIONS.ordinal },
+                    )
+
+                    HomeNavTab.APPS -> AppsUsageTab(
+                        state = dashboardState,
+                        onSearchQueryChange = dashboardViewModel::updateSearchQuery,
+                        onSortTypeChange = dashboardViewModel::updateSortType,
+                        onToggleIncludeUnused = dashboardViewModel::toggleIncludeUnused,
+                        onSaveAppLimits = dashboardViewModel::saveAppLimits,
+                    )
+
+                    HomeNavTab.PERMISSIONS -> PermissionsTab(controller = controller)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionsTab(controller: MindfulCoreController) {
+    var refreshTick by remember { mutableIntStateOf(0) }
+    var quickTileMessage by remember { mutableStateOf<String?>(null) }
 
     val permissions = remember(refreshTick) {
         listOf(
@@ -65,63 +128,89 @@ fun MindfulNativeApp(
                 isGranted = { controller.getAndAskVpnPermission(false) },
                 request = { controller.getAndAskVpnPermission(true) },
             ),
+            PermissionCheckItem(
+                title = "Exact Alarms",
+                isGranted = { controller.getAndAskExactAlarmPermission(false) },
+                request = { controller.getAndAskExactAlarmPermission(true) },
+            ),
+            PermissionCheckItem(
+                title = "Ignore Battery Optimization",
+                isGranted = { controller.getAndAskIgnoreBatteryOptimizationPermission(false) },
+                request = { controller.getAndAskIgnoreBatteryOptimizationPermission(true) },
+            ),
+            PermissionCheckItem(
+                title = "Do Not Disturb Access",
+                isGranted = { controller.getAndAskDndPermission(false) },
+                request = { controller.getAndAskDndPermission(true) },
+            ),
+            PermissionCheckItem(
+                title = "Device Admin (Tamper Protection)",
+                isGranted = { controller.getAndAskAdminPermission(false) },
+                request = { controller.getAndAskAdminPermission(true) },
+            ),
         )
     }
 
-    MaterialTheme {
-        Scaffold { innerPadding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(16.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = "Permissions & System Services",
+            style = MaterialTheme.typography.headlineSmall,
+        )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { refreshTick++ }) {
+                Text("Refresh Status")
+            }
+            OutlinedButton(
+                onClick = {
+                    controller.promptForQuickFocusTile { added ->
+                        quickTileMessage = if (added) {
+                            "Quick Focus tile added."
+                        } else {
+                            "Quick Focus tile already added or unavailable."
+                        }
+                    }
+                },
             ) {
-                Text(
-                    text = "Mindful Native (Kotlin + Jetpack Compose)",
-                    style = MaterialTheme.typography.headlineSmall,
-                )
-                Text(
-                    text = if (isSelfRestart) {
-                        "Restarted cleanly. Core Android engine active."
-                    } else {
-                        "Core Android services connected without Flutter."
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                Text("Add Quick Tile")
+            }
+        }
 
-                Button(onClick = { refreshTick++ }) {
-                    Text("Refresh Permission Status")
-                }
+        quickTileMessage?.let { msg ->
+            Text(text = msg, style = MaterialTheme.typography.bodySmall)
+        }
 
-                Spacer(modifier = Modifier.height(4.dp))
-
-                permissions.forEach { item ->
-                    val granted = item.isGranted()
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+        permissions.forEach { item ->
+            val granted = item.isGranted()
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(item.title, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = if (granted) "Granted" else "Not granted",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    if (!granted) {
+                        Button(
+                            onClick = {
+                                item.request()
+                                refreshTick++
+                            },
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(item.title, style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    text = if (granted) "Granted" else "Not granted",
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
-                            if (!granted) {
-                                Button(onClick = {
-                                    item.request()
-                                    refreshTick++
-                                }) {
-                                    Text("Grant")
-                                }
-                            }
+                            Text("Grant")
                         }
                     }
                 }
