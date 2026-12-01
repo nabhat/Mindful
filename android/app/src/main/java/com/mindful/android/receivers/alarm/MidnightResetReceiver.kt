@@ -29,8 +29,9 @@ import com.mindful.android.services.accessibility.MindfulAccessibilityService
 import com.mindful.android.services.accessibility.MindfulAccessibilityService.Companion.ACTION_MIDNIGHT_ACCESSIBILITY_RESET
 import com.mindful.android.services.tracking.MindfulTrackerService
 import com.mindful.android.utils.Utils
-import com.mindful.android.workers.FlutterBgExecutionWorker
-import com.mindful.android.workers.FlutterBgExecutionWorker.Companion.FLUTTER_TASK_ID
+import com.mindful.android.workers.NativeBgExecutionWorker
+import com.mindful.android.workers.NativeBgExecutionWorker.Companion.KEY_TASK_ID
+import com.mindful.android.workers.NativeBgExecutionWorker.Companion.TASK_MIDNIGHT_RESET
 
 class MidnightResetReceiver : BroadcastReceiver() {
     companion object {
@@ -49,15 +50,15 @@ class MidnightResetReceiver : BroadcastReceiver() {
                     OneTimeWorkRequest.Builder(MidnightResetWorker::class.java).build()
                 )
 
-                /// Enqueue flutter bg worker to backup apps usage
+                /// Enqueue native bg worker to backup apps usage
                 it.enqueueUniqueWork(
-                    "Mindful.MidnightResetReceiver.FlutterBg",
+                    "Mindful.MidnightResetReceiver.NativeBg",
                     ExistingWorkPolicy.KEEP,
                     OneTimeWorkRequest
-                        .Builder(FlutterBgExecutionWorker::class.java)
+                        .Builder(NativeBgExecutionWorker::class.java)
                         .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                         .setInputData(
-                            Data.Builder().putString(FLUTTER_TASK_ID, "onMidnightReset")
+                            Data.Builder().putString(KEY_TASK_ID, TASK_MIDNIGHT_RESET)
                                 .build()
                         ).build()
                 )
