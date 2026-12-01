@@ -193,9 +193,9 @@ class MindfulCoreController(
         }
     }
 
-    fun giveUpOrFinishFocusSession(didGiveUp: Boolean) {
+    fun giveUpOrFinishFocusSession(isSessionSuccessful: Boolean) {
         if (focusServiceConn.isActive) {
-            focusServiceConn.service?.giveUpOrStopFocusSession(didGiveUp)
+            focusServiceConn.service?.giveUpOrStopFocusSession(isSessionSuccessful)
             focusServiceConn.unBindService()
         }
     }

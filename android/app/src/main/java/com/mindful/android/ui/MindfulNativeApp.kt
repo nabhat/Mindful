@@ -30,6 +30,8 @@ import com.mindful.android.MindfulCoreController
 import com.mindful.android.ui.dashboard.AppsUsageTab
 import com.mindful.android.ui.dashboard.DashboardTab
 import com.mindful.android.ui.dashboard.DashboardViewModel
+import com.mindful.android.ui.focus.FocusTab
+import com.mindful.android.ui.focus.FocusViewModel
 
 data class PermissionCheckItem(
     val title: String,
@@ -39,7 +41,8 @@ data class PermissionCheckItem(
 
 private enum class HomeNavTab(val label: String) {
     DASHBOARD("Dashboard"),
-    APPS("Apps & Limits"),
+    APPS("Apps"),
+    FOCUS("Focus"),
     PERMISSIONS("Permissions"),
 }
 
@@ -47,10 +50,12 @@ private enum class HomeNavTab(val label: String) {
 fun MindfulNativeApp(
     controller: MindfulCoreController,
     dashboardViewModel: DashboardViewModel,
+    focusViewModel: FocusViewModel,
     isSelfRestart: Boolean,
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val dashboardState by dashboardViewModel.uiState.collectAsState()
+    val focusState by focusViewModel.uiState.collectAsState()
 
     MaterialTheme {
         Scaffold(
@@ -87,6 +92,21 @@ fun MindfulNativeApp(
                         onSortTypeChange = dashboardViewModel::updateSortType,
                         onToggleIncludeUnused = dashboardViewModel::toggleIncludeUnused,
                         onSaveAppLimits = dashboardViewModel::saveAppLimits,
+                    )
+
+                    HomeNavTab.FOCUS -> FocusTab(
+                        state = focusState,
+                        installedApps = dashboardState.allApps,
+                        onSelectSessionType = focusViewModel::setSessionType,
+                        onSelectDurationSec = focusViewModel::setSessionDurationSec,
+                        onToggleDnd = focusViewModel::setShouldStartDnd,
+                        onToggleEnforce = focusViewModel::setEnforceSession,
+                        onToggleDistractingApp = focusViewModel::toggleDistractingApp,
+                        onStartSession = { focusViewModel.startSession() },
+                        onUpdateReflection = focusViewModel::updateReflection,
+                        onFinishOrGiveUpSession = { success ->
+                            focusViewModel.finishOrGiveUpSession(isSuccessful = success)
+                        },
                     )
 
                     HomeNavTab.PERMISSIONS -> PermissionsTab(controller = controller)
