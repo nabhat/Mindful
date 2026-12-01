@@ -4,17 +4,17 @@ import android.app.TimePickerDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,6 +36,15 @@ import com.mindful.android.domain.parental.InvincibleLockPolicy
 import com.mindful.android.models.AppInfoItem
 import com.mindful.android.ui.routines.AppChecklistDialog
 import com.mindful.android.ui.routines.formatMinutesOfDay
+import com.mindful.android.ui.theme.MindfulActionButton
+import com.mindful.android.ui.theme.MindfulCard
+import com.mindful.android.ui.theme.MindfulChip
+import com.mindful.android.ui.theme.MindfulGroupedBlock
+import com.mindful.android.ui.theme.MindfulInsetDivider
+import com.mindful.android.ui.theme.MindfulPillBadge
+import com.mindful.android.ui.theme.MindfulTextField
+import com.mindful.android.ui.theme.MindfulTokens
+import com.mindful.android.ui.theme.MindfulViewingHeader
 import com.mindful.android.utils.DateTimeUtils
 import kotlin.math.roundToInt
 
@@ -61,84 +70,82 @@ fun RestrictionGroupsSection(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(
+        MindfulActionButton(
+            text = "New Restriction Group",
+            onClick = { isCreating = true },
+            icon = Icons.Rounded.Add,
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "Restriction Groups",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Button(onClick = { isCreating = true }) {
-                Text("New Group")
-            }
-        }
+        )
 
         if (state.groups.isEmpty()) {
-            Text(
-                text = "Group multiple apps under a shared daily timer and active period.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            MindfulCard {
+                Text(
+                    text = "No restriction groups created yet.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         } else {
-            state.groups.forEach { group ->
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+            MindfulGroupedBlock {
+                state.groups.forEachIndexed { index, group ->
+                    val isDeleteLocked = InvincibleLockPolicy.isGroupTimerLocked(group, parentalControls) ||
+                        InvincibleLockPolicy.isGroupActivePeriodLocked(group, parentalControls)
+                    val details = buildList {
+                        if (group.timerSec > 0) {
+                            add("Timer ${DateTimeUtils.minutesToTimeStr(group.timerSec / 60)}")
+                        }
+                        if (group.periodDurationInMins > 0) {
+                            add("${formatMinutesOfDay(group.activePeriodStart)} – ${formatMinutesOfDay(group.activePeriodEnd)}")
+                        }
+                        add("${group.distractingApps.size} apps")
+                    }.joinToString(" • ")
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Text(
                                 text = group.groupName,
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Medium,
                             )
-                            val isDeleteLocked = InvincibleLockPolicy.isGroupTimerLocked(group, parentalControls) ||
-                                InvincibleLockPolicy.isGroupActivePeriodLocked(group, parentalControls)
-                            Row {
-                                TextButton(onClick = { editingGroup = group }) {
-                                    Text("Edit")
-                                }
-                                TextButton(
-                                    onClick = { onDeleteGroup(group.id) },
-                                    enabled = !isDeleteLocked,
-                                ) {
-                                    Text("Delete")
-                                }
-                            }
+                            Text(
+                                text = details,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
-
-                        val details = buildList {
-                            if (group.timerSec > 0) {
-                                add("Timer: ${DateTimeUtils.minutesToTimeStr(group.timerSec / 60)}")
-                            }
-                            if (group.periodDurationInMins > 0) {
-                                add(
-                                    "Active: ${formatMinutesOfDay(group.activePeriodStart)} – " +
-                                        formatMinutesOfDay(group.activePeriodEnd)
-                                )
-                            }
-                            add("${group.distractingApps.size} apps")
-                        }.joinToString(" • ")
-
-                        Text(
-                            text = details,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        MindfulChip(
+                            label = "Edit",
+                            selected = false,
+                            onClick = { editingGroup = group },
                         )
+                        if (!isDeleteLocked) {
+                            MindfulChip(
+                                label = "Delete",
+                                selected = false,
+                                accent = MindfulTokens.RoseRed,
+                                onClick = { onDeleteGroup(group.id) },
+                            )
+                        }
+                    }
+                    if (index < state.groups.lastIndex) {
+                        MindfulInsetDivider()
                     }
                 }
             }
         }
+        Spacer(modifier = Modifier.height(6.dp))
     }
 
     if (isCreating) {
@@ -197,20 +204,18 @@ private fun GroupEditorDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (initial.id == 0) "Create Group" else "Edit Group") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (isTimerLocked || isActivePeriodLocked) {
-                    Text(
+                    MindfulPillBadge(
                         text = "Locked by Invincible Mode",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
+                        color = MindfulTokens.RoseRed,
                     )
                 }
-                OutlinedTextField(
+                MindfulTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Group name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    label = "Group Name",
+                    placeholder = "e.g. Social Media",
                 )
 
                 Text(
@@ -233,7 +238,8 @@ private fun GroupEditorDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    OutlinedButton(
+                    MindfulActionButton(
+                        text = "Start ${formatMinutesOfDay(startMin)}",
                         onClick = {
                             TimePickerDialog(
                                 context,
@@ -243,12 +249,12 @@ private fun GroupEditorDialog(
                                 false,
                             ).show()
                         },
+                        filled = false,
                         enabled = !isActivePeriodLocked,
                         modifier = Modifier.weight(1f),
-                    ) {
-                        Text("Start ${formatMinutesOfDay(startMin)}")
-                    }
-                    OutlinedButton(
+                    )
+                    MindfulActionButton(
+                        text = "End ${formatMinutesOfDay(endMin)}",
                         onClick = {
                             TimePickerDialog(
                                 context,
@@ -258,23 +264,22 @@ private fun GroupEditorDialog(
                                 false,
                             ).show()
                         },
+                        filled = false,
                         enabled = !isActivePeriodLocked,
                         modifier = Modifier.weight(1f),
-                    ) {
-                        Text("End ${formatMinutesOfDay(endMin)}")
-                    }
+                    )
                 }
 
-                OutlinedButton(
+                MindfulActionButton(
+                    text = "Select Apps (${selectedApps.size})",
                     onClick = { showAppsPicker = true },
+                    filled = false,
                     modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Select Apps (${selectedApps.size} selected)")
-                }
+                )
             }
         },
         confirmButton = {
-            Button(
+            TextButton(
                 enabled = name.isNotBlank(),
                 onClick = {
                     onSave(
@@ -284,11 +289,11 @@ private fun GroupEditorDialog(
                             activePeriodStart = startMin,
                             activePeriodEnd = endMin,
                             distractingApps = selectedApps.toList(),
-                        )
+                        ),
                     )
                 },
             ) {
-                Text("Save")
+                Text("Save", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {

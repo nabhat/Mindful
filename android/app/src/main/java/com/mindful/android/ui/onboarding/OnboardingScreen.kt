@@ -9,12 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,9 +24,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mindful.android.ui.PermissionCheckItem
+import com.mindful.android.ui.theme.MindfulActionButton
 import com.mindful.android.ui.theme.MindfulCard
+import com.mindful.android.ui.theme.MindfulChip
+import com.mindful.android.ui.theme.MindfulGroupedBlock
+import com.mindful.android.ui.theme.MindfulInsetDivider
+import com.mindful.android.ui.theme.MindfulLinearBar
 import com.mindful.android.ui.theme.MindfulPillBadge
 import com.mindful.android.ui.theme.MindfulTokens
+import com.mindful.android.ui.theme.MindfulViewingHeader
 
 private data class OnboardingIntroPage(
     val title: String,
@@ -40,20 +42,20 @@ private data class OnboardingIntroPage(
 private val INTRO_PAGES = listOf(
     OnboardingIntroPage(
         title = "Reclaim Your Attention",
-        description = "Set daily timers, launch limits, active period windows, and restriction groups to curb impulsive app usage.",
+        description = "Set daily timers, launch limits, active period windows, and X-day app Hard Blocks to curb impulsive usage.",
     ),
     OnboardingIntroPage(
-        title = "Block Shorts, Distractions & Bedtime",
-        description = "Cap short-form feeds, filter distracting websites, batch noisy notifications, and schedule wind-down routines.",
+        title = "Block Shorts, Sites & Bedtime",
+        description = "Cap short-form feeds, lock distracting websites for days, batch noisy notifications, and schedule wind-down routines.",
     ),
     OnboardingIntroPage(
         title = "Private & Protected On-Device",
-        description = "All usage history stays locally in encrypted Room storage on your device, with Invincible Mode and Biometric lock options.",
+        description = "All usage history stays locally in encrypted Room storage on your device, with Invincible Mode and optional Device Admin lock.",
     ),
 )
 
 /**
- * First-launch onboarding walkthrough and essential Android permission checklist.
+ * First-launch onboarding walkthrough and essential Android permission checklist aligned with One UI.
  */
 @Composable
 fun OnboardingScreen(
@@ -89,9 +91,9 @@ fun OnboardingScreen(
                     }
                 }
 
-                LinearProgressIndicator(
-                    progress = { (stepIndex + 1).toFloat() / totalSteps.toFloat() },
-                    modifier = Modifier.fillMaxWidth(),
+                MindfulLinearBar(
+                    progress = (stepIndex + 1).toFloat() / totalSteps.toFloat(),
+                    height = 5.dp,
                 )
             }
 
@@ -100,25 +102,16 @@ fun OnboardingScreen(
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
                     .padding(vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 if (stepIndex < INTRO_PAGES.size) {
                     val page = INTRO_PAGES[stepIndex]
-                    Spacer(modifier = Modifier.height(12.dp))
-                    MindfulCard {
-                        Text(
-                            text = page.title,
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = page.description,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    MindfulViewingHeader(
+                        title = page.title,
+                        subtitle = page.description,
+                    )
                 } else {
-                    // Reads refreshTick so permission statuses re-evaluate after Grant/Refresh
                     val tick = refreshTick
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -130,48 +123,56 @@ fun OnboardingScreen(
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                         )
-                        OutlinedButton(
+                        MindfulChip(
+                            label = "Refresh",
+                            selected = false,
                             onClick = { refreshTick++ },
-                            shape = RoundedCornerShape(10.dp),
-                        ) {
-                            Text("Refresh")
-                        }
+                        )
                     }
                     Text(
-                        text = "Grant the permissions needed for usage tracking, timers, and bedtime routines (pass #$tick).",
+                        text = "Grant core permissions for usage tracking, timers, and bedtime routines (check #$tick).",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
-                    permissions.take(5).forEach { item ->
-                        val granted = item.isGranted()
-                        MindfulCard {
+                    MindfulGroupedBlock {
+                        val list = permissions.take(5)
+                        list.forEachIndexed { index, item ->
+                            val granted = item.isGranted()
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 18.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Column(
                                     modifier = Modifier.weight(1f),
                                     verticalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
-                                    Text(item.title, style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        text = item.title,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium,
+                                    )
                                     MindfulPillBadge(
-                                        text = if (granted) "GRANTED" else "RECOMMENDED",
+                                        text = if (granted) "Granted" else "Recommended",
                                         color = if (granted) MindfulTokens.EmeraldGreen else MaterialTheme.colorScheme.primary,
                                     )
                                 }
                                 if (!granted) {
-                                    Button(
+                                    MindfulChip(
+                                        label = "Grant",
+                                        selected = true,
                                         onClick = {
                                             item.request()
                                             refreshTick++
                                         },
-                                        shape = RoundedCornerShape(10.dp),
-                                    ) {
-                                        Text("Grant")
-                                    }
+                                    )
                                 }
+                            }
+                            if (index < list.lastIndex) {
+                                MindfulInsetDivider()
                             }
                         }
                     }
@@ -183,15 +184,15 @@ fun OnboardingScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (stepIndex > 0) {
-                    OutlinedButton(
+                    MindfulActionButton(
+                        text = "Back",
                         onClick = { stepIndex-- },
-                        shape = RoundedCornerShape(12.dp),
+                        filled = false,
                         modifier = Modifier.weight(1f),
-                    ) {
-                        Text("Back")
-                    }
+                    )
                 }
-                Button(
+                MindfulActionButton(
+                    text = if (stepIndex < totalSteps - 1) "Next" else "Finish Setup",
                     onClick = {
                         if (stepIndex < totalSteps - 1) {
                             stepIndex++
@@ -199,14 +200,8 @@ fun OnboardingScreen(
                             onFinishOnboarding()
                         }
                     },
-                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f),
-                ) {
-                    Text(
-                        text = if (stepIndex < totalSteps - 1) "Next" else "Finish Setup",
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
+                )
             }
         }
     }

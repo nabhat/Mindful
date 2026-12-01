@@ -7,18 +7,15 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,14 +25,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import com.mindful.android.enums.AppThemeMode
 import com.mindful.android.enums.DefaultHomeTab
 import com.mindful.android.models.AppInfoItem
 import com.mindful.android.ui.routines.AppChecklistDialog
+import com.mindful.android.ui.theme.MindfulActionButton
+import com.mindful.android.ui.theme.MindfulCard
+import com.mindful.android.ui.theme.MindfulChip
+import com.mindful.android.ui.theme.MindfulGroupedBlock
+import com.mindful.android.ui.theme.MindfulInsetDivider
+import com.mindful.android.ui.theme.MindfulListRow
+import com.mindful.android.ui.theme.MindfulSectionHeader
+import com.mindful.android.ui.theme.MindfulToggleRow
+import com.mindful.android.ui.theme.MindfulTokens
+import com.mindful.android.ui.theme.MindfulViewingHeader
 
 @Composable
 fun SettingsSection(
@@ -121,148 +128,199 @@ fun SettingsSection(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text(
-            text = "Settings & Diagnostics",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
+        MindfulSectionHeader(
+            title = "Appearance",
+            badge = "v${state.appVersion.ifBlank { "1.2.0" }}",
         )
-
-        Card(modifier = Modifier.fillMaxWidth()) {
+        MindfulGroupedBlock {
             Column(
-                modifier = Modifier.padding(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Appearance", style = MaterialTheme.typography.titleMedium)
-
+                Text(
+                    text = "Theme Mode",
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                )
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     AppThemeMode.entries.forEach { mode ->
-                        FilterChip(
+                        MindfulChip(
+                            label = mode.name.lowercase().replaceFirstChar { it.uppercase() },
                             selected = state.settings.themeMode == mode,
                             onClick = { onSetThemeMode(mode) },
-                            label = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) },
                         )
                     }
                 }
+            }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("AMOLED Pure Black Dark", style = MaterialTheme.typography.bodyMedium)
-                    Switch(
-                        checked = state.settings.useAmoledDark,
-                        onCheckedChange = { onToggleAmoledDark() },
-                    )
-                }
+            MindfulInsetDivider()
 
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Dynamic Wallpaper Colors", style = MaterialTheme.typography.bodyMedium)
-                        Switch(
-                            checked = state.settings.useDynamicColors,
-                            onCheckedChange = { onToggleDynamicColors() },
-                        )
-                    }
-                }
+            MindfulToggleRow(
+                title = "AMOLED Pure Black Dark",
+                checked = state.settings.useAmoledDark,
+                onCheckedChange = { onToggleAmoledDark() },
+            )
 
-                val isAccentCustomizable =
-                    !state.settings.useDynamicColors || Build.VERSION.SDK_INT < Build.VERSION_CODES.S
-                Text("Accent Color", style = MaterialTheme.typography.labelMedium)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                MindfulInsetDivider()
+                MindfulToggleRow(
+                    title = "Dynamic Wallpaper Colors",
+                    checked = state.settings.useDynamicColors,
+                    onCheckedChange = { onToggleDynamicColors() },
+                )
+            }
+
+            MindfulInsetDivider()
+
+            val isAccentCustomizable =
+                !state.settings.useDynamicColors || Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "Accent Color",
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                )
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     MindfulThemePalette.presets.keys.forEach { preset ->
-                        FilterChip(
+                        MindfulChip(
+                            label = preset,
                             selected = state.settings.accentColor == preset,
-                            onClick = { onSetAccentColor(preset) },
                             enabled = isAccentCustomizable,
-                            label = { Text(preset) },
+                            onClick = { onSetAccentColor(preset) },
                         )
                     }
                 }
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
+        MindfulSectionHeader(title = "General & Usage")
+        MindfulGroupedBlock {
             Column(
-                modifier = Modifier.padding(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("General & Usage", style = MaterialTheme.typography.titleMedium)
-
-                Text("Default Launch Tab", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    text = "Default Launch Tab",
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                )
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     DefaultHomeTab.entries.forEach { tab ->
-                        FilterChip(
+                        MindfulChip(
+                            label = tab.name.lowercase().replaceFirstChar { it.uppercase() },
                             selected = state.settings.defaultHomeTab == tab,
                             onClick = { onSetDefaultHomeTab(tab) },
-                            label = { Text(tab.name.lowercase().replaceFirstChar { it.uppercase() }) },
                         )
                     }
                 }
+            }
 
-                Text("Usage History Retention", style = MaterialTheme.typography.labelMedium)
+            MindfulInsetDivider()
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "Usage History Retention",
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(2, 4, 8, 12).forEach { weeks ->
-                        FilterChip(
+                        MindfulChip(
+                            label = "${weeks}w",
                             selected = state.settings.usageHistoryWeeks == weeks,
                             onClick = { onSetUsageHistoryWeeks(weeks) },
-                            label = { Text("${weeks}w") },
                         )
                     }
                 }
+            }
 
-                OutlinedButton(
-                    onClick = { showExcludedPicker = true },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Excluded Apps (${state.excludedApps.size})")
-                }
+            MindfulInsetDivider()
 
-                Text("Language", style = MaterialTheme.typography.labelMedium)
+            MindfulListRow(
+                title = "Excluded Apps",
+                subtitle = "Apps omitted from daily totals",
+                trailingText = "${state.excludedApps.size} selected",
+                showChevron = true,
+                onClick = { showExcludedPicker = true },
+            )
+
+            MindfulInsetDivider()
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "Language",
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                )
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     MindfulThemePalette.supportedLocales.forEach { (code, label) ->
-                        FilterChip(
+                        MindfulChip(
+                            label = label,
                             selected = state.settings.localeCode == code,
                             onClick = { onSetLocaleCode(code) },
-                            label = { Text(label) },
                         )
                     }
                 }
+            }
 
-                OutlinedButton(
-                    onClick = onOpenAutoStartSettings,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("OEM Auto-Start / Keep-Alive Settings")
-                }
+            MindfulInsetDivider()
 
-                Button(
+            MindfulListRow(
+                title = "OEM Auto-Start & Keep-Alive",
+                subtitle = "Prevent battery saver from stopping guardians",
+                showChevron = true,
+                onClick = onOpenAutoStartSettings,
+            )
+
+            MindfulInsetDivider()
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                MindfulActionButton(
+                    text = "Emergency Pause 5m (${state.remainingEmergencyPasses} left today)",
                     onClick = onTriggerEmergencyPause,
+                    accent = MindfulTokens.AmberYellow,
                     enabled = state.remainingEmergencyPasses > 0,
                     modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Emergency Pause 5m (${state.remainingEmergencyPasses} left today)")
-                }
-
+                )
                 state.emergencyMessage?.let { msg ->
                     Text(
                         text = msg,
@@ -273,139 +331,116 @@ fun SettingsSection(
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+        MindfulSectionHeader(title = "Backup & Reset")
+        MindfulCard {
+            Text(
+                text = "Export or restore settings, restriction rules, groups, bedtime, and wellbeing lists.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Backup & Reset", style = MaterialTheme.typography.titleMedium)
+                MindfulActionButton(
+                    text = "Export",
+                    onClick = { exportBackupLauncher.launch("mindful-backup.json") },
+                    filled = false,
+                    modifier = Modifier.weight(1f),
+                )
+                MindfulActionButton(
+                    text = "Restore",
+                    onClick = { importBackupLauncher.launch(arrayOf("application/json", "*/*")) },
+                    filled = false,
+                    modifier = Modifier.weight(1f),
+                )
+                MindfulActionButton(
+                    text = "Reset",
+                    onClick = { showResetConfirm = true },
+                    filled = false,
+                    accent = MindfulTokens.RoseRed,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            state.statusMessage?.let { status ->
                 Text(
-                    text = "Export or restore settings, restriction rules, groups, bedtime, and wellbeing lists.",
+                    text = status,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+
+        MindfulSectionHeader(title = "Crash Logs (${state.crashLogs.size})")
+        MindfulCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                MindfulChip(
+                    label = "Refresh",
+                    selected = false,
+                    onClick = onRefreshCrashLogs,
+                )
+                if (state.crashLogs.isNotEmpty()) {
+                    MindfulChip(
+                        label = "Export",
+                        selected = false,
+                        onClick = { exportCrashLogsLauncher.launch("mindful-crash-logs.json") },
+                    )
+                    MindfulChip(
+                        label = "Clear",
+                        selected = false,
+                        accent = MindfulTokens.RoseRed,
+                        onClick = onClearCrashLogs,
+                    )
+                }
+            }
+            if (state.crashLogs.isEmpty()) {
+                Text(
+                    text = "No crash logs recorded.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OutlinedButton(
-                        onClick = { exportBackupLauncher.launch("mindful-backup.json") },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text("Export")
-                    }
-                    OutlinedButton(
-                        onClick = { importBackupLauncher.launch(arrayOf("application/json", "*/*")) },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text("Restore")
-                    }
-                    OutlinedButton(
-                        onClick = { showResetConfirm = true },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text("Reset")
-                    }
-                }
-
-                state.statusMessage?.let { status ->
+            } else {
+                state.crashLogs.take(10).forEach { log ->
                     Text(
-                        text = status,
+                        text = "${log.appVersion}: ${log.error}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "Crash Logs (${state.crashLogs.size})",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Row {
-                        TextButton(onClick = onRefreshCrashLogs) {
-                            Text("Refresh")
-                        }
-                        if (state.crashLogs.isNotEmpty()) {
-                            TextButton(
-                                onClick = {
-                                    exportCrashLogsLauncher.launch("mindful-crash-logs.json")
-                                },
-                            ) {
-                                Text("Export")
-                            }
-                            TextButton(onClick = onClearCrashLogs) {
-                                Text("Clear")
-                            }
-                        }
-                    }
-                }
-
-                if (state.crashLogs.isEmpty()) {
-                    Text(
-                        text = "No crash logs recorded.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    state.crashLogs.take(10).forEach { log ->
-                        Text(
-                            text = "${log.appVersion}: ${log.error}",
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
+        MindfulSectionHeader(title = "About Mindful")
+        MindfulGroupedBlock {
+            MindfulListRow(
+                title = "Version ${state.appVersion.ifBlank { "1.2.0" }}",
+                subtitle = "GPL-2.0 • Native Kotlin + Jetpack Compose",
+            )
+            MindfulInsetDivider()
+            MindfulListRow(
+                title = "Changelogs",
+                showChevron = true,
+                onClick = { showChangelogDialog = true },
+            )
+            MindfulInsetDivider()
+            MindfulListRow(
+                title = "Source Repository",
+                showChevron = true,
+                onClick = { onLaunchUrl("https://github.com/akaMrNagar/Mindful") },
+            )
+            MindfulInsetDivider()
+            MindfulListRow(
+                title = "Privacy Policy",
+                showChevron = true,
+                onClick = { onLaunchUrl("https://bemindful.vercel.app/privacy") },
+            )
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text("About Mindful", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    text = "Version ${state.appVersion.ifBlank { "1.2.0" }} • GPL-2.0 • Native Kotlin + Jetpack Compose",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OutlinedButton(
-                        onClick = { showChangelogDialog = true },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text("Changelog")
-                    }
-                    OutlinedButton(
-                        onClick = { onLaunchUrl("https://github.com/akaMrNagar/Mindful") },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text("Source")
-                    }
-                    OutlinedButton(
-                        onClick = { onLaunchUrl("https://bemindful.vercel.app/privacy") },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text("Privacy")
-                    }
-                }
-            }
-        }
+        Spacer(modifier = Modifier.height(6.dp))
     }
 
     if (showResetConfirm) {
@@ -416,13 +451,13 @@ fun SettingsSection(
                 Text("This clears all per-app limits, groups, routines, parental controls, and preferences back to defaults.")
             },
             confirmButton = {
-                Button(
+                TextButton(
                     onClick = {
                         showResetConfirm = false
                         onResetAllData()
                     },
                 ) {
-                    Text("Reset")
+                    Text("Reset", color = MindfulTokens.RoseRed, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -442,12 +477,12 @@ fun SettingsSection(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("Native Compose Migration", fontWeight = FontWeight.SemiBold)
+                    Text("Native Compose & One UI", fontWeight = FontWeight.SemiBold)
                     Text(
                         "• Pure Kotlin + Jetpack Compose + Room database\n" +
-                            "• Per-App Dashboard with 7-day history & Active Period\n" +
-                            "• Protected Access biometric lock & Invincible Mode\n" +
-                            "• First-launch Onboarding & JSON Backup / Restore",
+                            "• Regain-style X-day app, website & setting Hard Blocks\n" +
+                            "• Samsung One UI Viewing/Interaction Focus Blocks\n" +
+                            "• Dynamic Device Admin uninstall protection during Hard Blocks",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Text("v1.2.8", fontWeight = FontWeight.SemiBold)

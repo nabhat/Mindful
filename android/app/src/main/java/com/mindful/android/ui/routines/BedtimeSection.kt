@@ -5,30 +5,36 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mindful.android.data.local.entities.ParentalControlsEntity
 import com.mindful.android.domain.parental.InvincibleLockPolicy
 import com.mindful.android.models.AppInfoItem
+import com.mindful.android.ui.theme.MindfulCard
+import com.mindful.android.ui.theme.MindfulChip
+import com.mindful.android.ui.theme.MindfulGroupedBlock
+import com.mindful.android.ui.theme.MindfulInsetDivider
+import com.mindful.android.ui.theme.MindfulListRow
+import com.mindful.android.ui.theme.MindfulPillBadge
+import com.mindful.android.ui.theme.MindfulSectionHeader
+import com.mindful.android.ui.theme.MindfulToggleRow
+import com.mindful.android.ui.theme.MindfulTokens
+import com.mindful.android.ui.theme.MindfulViewingHeader
 import com.mindful.android.utils.DateTimeUtils
 
 private val DAY_LABELS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
@@ -53,45 +59,21 @@ fun BedtimeSection(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text(
-            text = "Bedtime Routine",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
+        MindfulViewingHeader(
+            title = "${formatMinutesOfDay(state.schedule.scheduleStartTime)} – ${formatMinutesOfDay(state.schedule.scheduleEndTime)}",
+            subtitle = "Wind-down window • ${DateTimeUtils.minutesToTimeStr(state.schedule.scheduleDurationInMins)}",
+            badge = if (state.schedule.isScheduleOn) "Bedtime Active" else "Bedtime Off",
+            badgeColor = if (state.schedule.isScheduleOn) MindfulTokens.EmeraldGreen else MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         if (isBedtimeLocked) {
-            Text(
-                text = "Bedtime schedule is locked by Invincible Mode.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
+            MindfulPillBadge(
+                text = "Bedtime locked by Invincible Mode",
+                color = MindfulTokens.RoseRed,
             )
-        }
-
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Enable Bedtime Schedule", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        text = "Duration: ${DateTimeUtils.minutesToTimeStr(state.schedule.scheduleDurationInMins)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = state.schedule.isScheduleOn,
-                    onCheckedChange = onSetScheduleEnabled,
-                    enabled = !isBedtimeLocked,
-                )
-            }
         }
 
         state.validationHint?.let { hint ->
@@ -99,86 +81,100 @@ fun BedtimeSection(
                 text = hint,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 8.dp),
             )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            OutlinedButton(
-                onClick = {
-                    TimePickerDialog(
-                        context,
-                        { _, hour, minute -> onSetStartMinutes(hour * 60 + minute) },
-                        state.schedule.scheduleStartTime / 60,
-                        state.schedule.scheduleStartTime % 60,
-                        false,
-                    ).show()
-                },
+        MindfulSectionHeader(title = "Schedule")
+        MindfulGroupedBlock {
+            MindfulToggleRow(
+                title = "Enable Bedtime Schedule",
+                subtitle = DateTimeUtils.minutesToTimeStr(state.schedule.scheduleDurationInMins),
+                checked = state.schedule.isScheduleOn,
                 enabled = !isBedtimeLocked,
-                modifier = Modifier.weight(1f),
-            ) {
-                Text("Start: ${formatMinutesOfDay(state.schedule.scheduleStartTime)}")
-            }
-
-            OutlinedButton(
-                onClick = {
-                    TimePickerDialog(
-                        context,
-                        { _, hour, minute -> onSetEndMinutes(hour * 60 + minute) },
-                        state.schedule.scheduleEndTime / 60,
-                        state.schedule.scheduleEndTime % 60,
-                        false,
-                    ).show()
+                onCheckedChange = onSetScheduleEnabled,
+            )
+            MindfulInsetDivider()
+            MindfulListRow(
+                title = "Start Time",
+                trailingText = formatMinutesOfDay(state.schedule.scheduleStartTime),
+                showChevron = !isBedtimeLocked,
+                onClick = if (!isBedtimeLocked) {
+                    {
+                        TimePickerDialog(
+                            context,
+                            { _, hour, minute -> onSetStartMinutes(hour * 60 + minute) },
+                            state.schedule.scheduleStartTime / 60,
+                            state.schedule.scheduleStartTime % 60,
+                            false,
+                        ).show()
+                    }
+                } else {
+                    null
                 },
-                enabled = !isBedtimeLocked,
-                modifier = Modifier.weight(1f),
-            ) {
-                Text("End: ${formatMinutesOfDay(state.schedule.scheduleEndTime)}")
-            }
+            )
+            MindfulInsetDivider()
+            MindfulListRow(
+                title = "Wake Up Time",
+                trailingText = formatMinutesOfDay(state.schedule.scheduleEndTime),
+                showChevron = !isBedtimeLocked,
+                onClick = if (!isBedtimeLocked) {
+                    {
+                        TimePickerDialog(
+                            context,
+                            { _, hour, minute -> onSetEndMinutes(hour * 60 + minute) },
+                            state.schedule.scheduleEndTime / 60,
+                            state.schedule.scheduleEndTime % 60,
+                            false,
+                        ).show()
+                    }
+                } else {
+                    null
+                },
+            )
         }
 
-        Text("Active Days", style = MaterialTheme.typography.titleSmall)
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            DAY_LABELS.forEachIndexed { index, label ->
-                val active = state.schedule.scheduleDays.getOrElse(index) { false }
-                FilterChip(
-                    selected = active,
-                    onClick = { onToggleDay(index) },
-                    enabled = !isBedtimeLocked,
-                    label = { Text(label) },
-                )
-            }
-        }
-
-        Card(modifier = Modifier.fillMaxWidth()) {
+        MindfulSectionHeader(title = "Active Days")
+        MindfulCard {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Turn on Do Not Disturb", style = MaterialTheme.typography.bodyLarge)
-                Switch(
-                    checked = state.schedule.shouldStartDnd,
-                    onCheckedChange = onSetShouldStartDnd,
-                    enabled = !isBedtimeLocked,
-                )
+                DAY_LABELS.forEachIndexed { index, label ->
+                    val active = state.schedule.scheduleDays.getOrElse(index) { false }
+                    MindfulChip(
+                        label = label,
+                        selected = active,
+                        enabled = !isBedtimeLocked,
+                        onClick = { onToggleDay(index) },
+                    )
+                }
             }
         }
 
-        OutlinedButton(
-            onClick = { showAppPicker = true },
-            enabled = !isBedtimeLocked,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("Distracting Apps (${state.schedule.distractingApps.size} selected)")
+        MindfulSectionHeader(title = "Wind-Down Behavior")
+        MindfulGroupedBlock {
+            MindfulToggleRow(
+                title = "Turn on Do Not Disturb",
+                checked = state.schedule.shouldStartDnd,
+                enabled = !isBedtimeLocked,
+                onCheckedChange = onSetShouldStartDnd,
+            )
+            MindfulInsetDivider()
+            MindfulListRow(
+                title = "Distracting Apps",
+                subtitle = "${state.schedule.distractingApps.size} apps blocked during bedtime",
+                trailingText = "Select",
+                showChevron = !isBedtimeLocked,
+                onClick = if (!isBedtimeLocked) {
+                    { showAppPicker = true }
+                } else {
+                    null
+                },
+            )
         }
+
+        Spacer(modifier = Modifier.height(6.dp))
     }
 
     if (showAppPicker) {

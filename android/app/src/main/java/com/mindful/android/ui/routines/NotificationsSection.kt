@@ -2,23 +2,18 @@ package com.mindful.android.ui.routines
 
 import android.app.TimePickerDialog
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,10 +26,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mindful.android.data.local.entities.NotificationEntity
 import com.mindful.android.enums.RecapType
 import com.mindful.android.models.AppInfoItem
+import com.mindful.android.ui.theme.MindfulActionButton
+import com.mindful.android.ui.theme.MindfulCard
+import com.mindful.android.ui.theme.MindfulChip
+import com.mindful.android.ui.theme.MindfulGroupedBlock
+import com.mindful.android.ui.theme.MindfulInsetDivider
+import com.mindful.android.ui.theme.MindfulListRow
+import com.mindful.android.ui.theme.MindfulPillBadge
+import com.mindful.android.ui.theme.MindfulSearchField
+import com.mindful.android.ui.theme.MindfulSectionHeader
+import com.mindful.android.ui.theme.MindfulSegmentedTabs
+import com.mindful.android.ui.theme.MindfulTextField
+import com.mindful.android.ui.theme.MindfulToggle
+import com.mindful.android.ui.theme.MindfulToggleRow
+import com.mindful.android.ui.theme.MindfulTokens
+import com.mindful.android.ui.theme.MindfulViewingHeader
 import java.util.Locale
 
 @Composable
@@ -62,192 +73,208 @@ fun NotificationsSection(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "Notification Batching",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            OutlinedButton(onClick = onRefresh) {
-                Text("Refresh")
-            }
-        }
+        MindfulViewingHeader(
+            title = "${state.notifications.size} Messages",
+            subtitle = "${state.settings.batchedApps.size} batched apps • ${state.settings.schedules.count { it.isActive }} active schedules",
+            badge = "Notification Batching",
+        )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = subTab == 0,
-                onClick = { subTab = 0 },
-                label = { Text("Inbox (${state.notifications.size})") },
-            )
-            FilterChip(
-                selected = subTab == 1,
-                onClick = { subTab = 1 },
-                label = { Text("Schedules & Apps") },
-            )
-        }
+        MindfulSegmentedTabs(
+            labels = listOf("Inbox (${state.notifications.size})", "Schedules & Apps"),
+            selectedIndex = subTab,
+            onSelect = { subTab = it },
+        )
 
         if (subTab == 0) {
-            OutlinedTextField(
-                value = state.searchQuery,
-                onValueChange = onSearchQueryChange,
-                label = { Text("Search notifications") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+            MindfulSearchField(
+                query = state.searchQuery,
+                onQueryChange = onSearchQueryChange,
+                placeholder = "Search notifications...",
             )
 
-            if (state.notifications.any { !it.isRead }) {
-                OutlinedButton(
-                    onClick = onMarkAllRead,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Mark All as Read")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                MindfulActionButton(
+                    text = "Refresh",
+                    onClick = onRefresh,
+                    filled = false,
+                    modifier = Modifier.weight(1f),
+                )
+                if (state.notifications.any { !it.isRead }) {
+                    MindfulActionButton(
+                        text = "Mark All Read",
+                        onClick = onMarkAllRead,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
 
             if (state.notifications.isEmpty()) {
-                Text(
-                    text = "No stored notifications for the last 24 hours.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                MindfulCard {
+                    Text(
+                        text = "No stored notifications for the last 24 hours.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             } else {
-                state.notifications.forEach { item ->
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpenNotification(item) },
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                MindfulGroupedBlock {
+                    state.notifications.forEachIndexed { index, item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenNotification(item) }
+                                .padding(horizontal = 18.dp, vertical = 13.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
                                 Text(
                                     text = item.title.ifBlank { item.packageName },
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = if (item.isRead) FontWeight.Normal else FontWeight.Bold,
-                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = if (item.isRead) FontWeight.Normal else FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
-                                TextButton(onClick = { onDeleteNotification(item.id) }) {
-                                    Text("Delete")
+                                if (item.content.isNotBlank()) {
+                                    Text(
+                                        text = item.content,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
-                            }
-                            if (item.content.isNotBlank()) {
-                                Text(
-                                    text = item.content,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                MindfulPillBadge(
+                                    text = if (item.isRead) "Read" else "Unread",
+                                    color = if (item.isRead) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
                                 )
                             }
-                            Text(
-                                text = "${item.packageName} • ${if (item.isRead) "Read" else "Unread"}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            MindfulChip(
+                                label = "Delete",
+                                selected = false,
+                                accent = MindfulTokens.RoseRed,
+                                onClick = { onDeleteNotification(item.id) },
                             )
+                        }
+                        if (index < state.notifications.lastIndex) {
+                            MindfulInsetDivider()
                         }
                     }
                 }
             }
         } else {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            MindfulSectionHeader(title = "Recap & History")
+            MindfulGroupedBlock {
                 Column(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("Recap Notification Style", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        text = "Recap Notification Style",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
+                        MindfulChip(
+                            label = "Summary Only",
                             selected = state.settings.recapType == RecapType.SUMMERY_ONLY,
                             onClick = { onSetRecapType(RecapType.SUMMERY_ONLY) },
-                            label = { Text("Summary Only") },
                         )
-                        FilterChip(
+                        MindfulChip(
+                            label = "All Notifications",
                             selected = state.settings.recapType == RecapType.ALL_NOTIFICATIONS,
                             onClick = { onSetRecapType(RecapType.ALL_NOTIFICATIONS) },
-                            label = { Text("All Notifications") },
                         )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Store non-batched history", style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                text = "Keep notification history even for unbatched apps.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(
-                            checked = state.settings.storeNonBatchedToo,
-                            onCheckedChange = { onToggleStoreNonBatched() },
-                        )
-                    }
-
-                    OutlinedButton(
-                        onClick = { showBatchedAppsPicker = true },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Batched Apps (${state.settings.batchedApps.size} selected)")
                     }
                 }
+
+                MindfulInsetDivider()
+
+                MindfulToggleRow(
+                    title = "Store Non-Batched History",
+                    subtitle = "Keep history even for unbatched apps",
+                    checked = state.settings.storeNonBatchedToo,
+                    onCheckedChange = { onToggleStoreNonBatched() },
+                )
+
+                MindfulInsetDivider()
+
+                MindfulListRow(
+                    title = "Batched Apps",
+                    trailingText = "${state.settings.batchedApps.size} selected",
+                    showChevron = true,
+                    onClick = { showBatchedAppsPicker = true },
+                )
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Delivery Schedules", style = MaterialTheme.typography.titleMedium)
-                OutlinedButton(onClick = { showNewScheduleDialog = true }) {
-                    Text("Add")
-                }
+                MindfulSectionHeader(title = "Delivery Schedules")
             }
+            MindfulActionButton(
+                text = "Add Delivery Schedule",
+                onClick = { showNewScheduleDialog = true },
+                filled = false,
+                modifier = Modifier.fillMaxWidth(),
+            )
 
-            state.settings.schedules.forEachIndexed { index, schedule ->
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(schedule.label, style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                text = formatMinutesOfDay(schedule.todMinutes),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = { onRemoveSchedule(index) }) {
-                                Text("Remove")
+            if (state.settings.schedules.isNotEmpty()) {
+                MindfulGroupedBlock {
+                    state.settings.schedules.forEachIndexed { index, schedule ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 13.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = schedule.label,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                                Text(
+                                    text = formatMinutesOfDay(schedule.todMinutes),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
-                            Switch(
+                            MindfulChip(
+                                label = "Remove",
+                                selected = false,
+                                accent = MindfulTokens.RoseRed,
+                                onClick = { onRemoveSchedule(index) },
+                            )
+                            MindfulToggle(
                                 checked = schedule.isActive,
                                 onCheckedChange = { onToggleSchedule(index) },
                             )
+                        }
+                        if (index < state.settings.schedules.lastIndex) {
+                            MindfulInsetDivider()
                         }
                     }
                 }
             }
         }
+        Spacer(modifier = Modifier.height(6.dp))
     }
 
     if (showBatchedAppsPicker) {
@@ -267,15 +294,15 @@ fun NotificationsSection(
             onDismissRequest = { showNewScheduleDialog = false },
             title = { Text("New Batch Schedule") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    MindfulTextField(
                         value = label,
                         onValueChange = { label = it },
-                        label = { Text("Label (e.g. Lunch)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
+                        label = "Label",
+                        placeholder = "e.g. Lunch",
                     )
-                    OutlinedButton(
+                    MindfulActionButton(
+                        text = "Time: ${formatMinutesOfDay(todMinutes)}",
                         onClick = {
                             TimePickerDialog(
                                 context,
@@ -285,21 +312,20 @@ fun NotificationsSection(
                                 false,
                             ).show()
                         },
+                        filled = false,
                         modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Time: ${formatMinutesOfDay(todMinutes)}")
-                    }
+                    )
                 }
             },
             confirmButton = {
-                Button(
+                TextButton(
                     enabled = label.isNotBlank(),
                     onClick = {
                         onAddSchedule(label, todMinutes, true)
                         showNewScheduleDialog = false
                     },
                 ) {
-                    Text("Save")
+                    Text("Save", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -321,5 +347,5 @@ internal fun formatMinutesOfDay(totalMinutes: Int): String {
         hour24 > 12 -> hour24 - 12
         else -> hour24
     }
-    return String.format(Locale.ENGLISH, "%02d:%02d %s", hour12, minute, amPm)
+    return String.format(Locale.getDefault(), "%d:%02d %s", hour12, minute, amPm)
 }

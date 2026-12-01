@@ -1,13 +1,10 @@
 package com.mindful.android.ui.dashboard
 
-import android.graphics.BitmapFactory
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -17,16 +14,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mindful.android.data.local.entities.AppRestrictionEntity
 import com.mindful.android.data.local.entities.ParentalControlsEntity
@@ -36,13 +31,15 @@ import com.mindful.android.domain.usage.UsageSortType
 import com.mindful.android.enums.ReminderType
 import com.mindful.android.models.AppInfoItem
 import com.mindful.android.models.AppUsageMetrics
+import com.mindful.android.ui.theme.MindfulAppIcon
 import com.mindful.android.ui.theme.MindfulCard
+import com.mindful.android.ui.theme.MindfulChip
+import com.mindful.android.ui.theme.MindfulLinearBar
 import com.mindful.android.ui.theme.MindfulPillBadge
 import com.mindful.android.ui.theme.MindfulSearchField
 import com.mindful.android.ui.theme.MindfulTokens
 import com.mindful.android.utils.DateTimeUtils
 import com.mindful.android.utils.Utils
-import kotlin.math.roundToInt
 
 @Composable
 fun AppsUsageTab(
@@ -119,30 +116,30 @@ fun AppsUsageTab(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FilterChip(
+            MindfulChip(
+                label = "Guarded ($guardedCount)",
                 selected = state.onlyGuarded,
                 onClick = onToggleOnlyGuarded,
-                label = { Text("Guarded ($guardedCount)") },
             )
-            FilterChip(
+            MindfulChip(
+                label = "Screen Time",
                 selected = state.sortType == UsageSortType.SCREEN_USAGE,
                 onClick = { onSortTypeChange(UsageSortType.SCREEN_USAGE) },
-                label = { Text("Screen Time") },
             )
-            FilterChip(
+            MindfulChip(
+                label = "Network",
                 selected = state.sortType == UsageSortType.NETWORK_USAGE,
                 onClick = { onSortTypeChange(UsageSortType.NETWORK_USAGE) },
-                label = { Text("Network") },
             )
-            FilterChip(
+            MindfulChip(
+                label = "A-Z",
                 selected = state.sortType == UsageSortType.ALPHABETIC,
                 onClick = { onSortTypeChange(UsageSortType.ALPHABETIC) },
-                label = { Text("A-Z") },
             )
-            FilterChip(
+            MindfulChip(
+                label = "Include unused",
                 selected = state.includeUnused,
                 onClick = onToggleIncludeUnused,
-                label = { Text("Include unused") },
             )
         }
 
@@ -158,8 +155,12 @@ fun AppsUsageTab(
                 )
             }
         } else {
+            val maxUsageSec = state.filteredApps.maxOfOrNull {
+                state.usagesByPackage[it.packageName]?.screenTimeSec ?: 0
+            }?.coerceAtLeast(1) ?: 1
+
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(state.filteredApps, key = { it.packageName }) { app ->
                     val usage = state.usagesByPackage[app.packageName] ?: AppUsageMetrics()
@@ -168,6 +169,7 @@ fun AppsUsageTab(
                     AppUsageRow(
                         app = app,
                         usage = usage,
+                        maxUsageSec = maxUsageSec,
                         launches = launches,
                         restriction = restriction,
                         onClick = { onSelectApp(app.packageName) },
@@ -182,41 +184,36 @@ fun AppsUsageTab(
 private fun AppUsageRow(
     app: AppInfoItem,
     usage: AppUsageMetrics,
+    maxUsageSec: Int,
     launches: Int,
     restriction: AppRestrictionEntity?,
     onClick: () -> Unit,
 ) {
-    val iconBitmap = remember(app.packageName, app.iconBytes) {
-        app.iconBytes?.let { bytes ->
-            runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }
-                .getOrNull()
-        }
-    }
-
-    MindfulCard(onClick = onClick) {
+    MindfulCard(
+        onClick = onClick,
+        contentPadding = 16.dp,
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (iconBitmap != null) {
-                Image(
-                    bitmap = iconBitmap,
-                    contentDescription = app.name,
-                    modifier = Modifier.size(42.dp),
-                )
-            } else {
-                Spacer(modifier = Modifier.size(42.dp))
-            }
+            MindfulAppIcon(
+                iconBytes = app.iconBytes,
+                contentDescription = app.name,
+                size = 42.dp,
+            )
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Text(
                     text = app.name,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = buildString {
@@ -225,9 +222,22 @@ private fun AppUsageRow(
                         append(Utils.formatDataMBs(usage.totalDataKb / 1024))
                         if (launches > 0) append(" • $launches launches")
                     },
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFeatureSettings = "tnum",
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (usage.screenTimeSec > 0) {
+                    MindfulLinearBar(
+                        progress = usage.screenTimeSec.toFloat() / maxUsageSec.toFloat(),
+                        color = if (restriction != null && HardBlockPolicy.isActive(restriction.hardBlockUntilMs)) {
+                            MindfulTokens.RoseRed
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                        height = 4.dp,
+                    )
+                }
                 val isHardBlocked = restriction != null && HardBlockPolicy.isActive(restriction.hardBlockUntilMs)
                 if (restriction != null && HardBlockPolicy.isAppGuarded(restriction)) {
                     Row(

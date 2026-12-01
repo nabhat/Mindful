@@ -3,6 +3,7 @@ package com.mindful.android.ui
 import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,13 +32,8 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -64,12 +61,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.mindful.android.ui.settings.MindfulThemePalette
-import com.mindful.android.ui.theme.MindfulCard
+import com.mindful.android.ui.theme.MindfulActionButton
+import com.mindful.android.ui.theme.MindfulBottomBar
+import com.mindful.android.ui.theme.MindfulChip
 import com.mindful.android.ui.theme.MindfulCircleIconButton
+import com.mindful.android.ui.theme.MindfulGroupedBlock
+import com.mindful.android.ui.theme.MindfulInsetDivider
+import com.mindful.android.ui.theme.MindfulNavDestination
 import com.mindful.android.ui.theme.MindfulPillBadge
 import com.mindful.android.ui.theme.MindfulSectionHeader
 import com.mindful.android.ui.theme.MindfulSegmentedTabs
 import com.mindful.android.ui.theme.MindfulTokens
+import com.mindful.android.ui.theme.MindfulViewingHeader
+import com.mindful.android.ui.theme.OneUiCollapsingLayout
+import com.mindful.android.utils.DateTimeUtils
 import com.mindful.android.MindfulCoreController
 import com.mindful.android.domain.navigation.DeepLinkDestination
 import com.mindful.android.domain.parental.HardBlockPolicy
@@ -308,94 +313,92 @@ fun MindfulNativeApp(
                 }
             }
 
+            val currentNavTab = HomeNavTab.entries[selectedTab]
+            val (headerTitle, headerSubtitle) = when (currentNavTab) {
+                HomeNavTab.DASHBOARD -> Pair(
+                    if (isSelfRestart) "System Recovered" else "Mindful",
+                    "${DateTimeUtils.secondsToTimeStr(dashboardState.totalUsage.screenTimeSec)} today • ${guardsSummary.totalGuards} active guards",
+                )
+                HomeNavTab.APPS -> if (appsSubTab == 0) {
+                    Pair("Apps & Usage", "${guardsSummary.guardedAppsCount} guarded • ${dashboardState.filteredApps.size} shown")
+                } else {
+                    Pair("Restriction Groups", "${groupsState.groups.size} groups configured")
+                }
+                HomeNavTab.FOCUS -> Pair(
+                    "Focus Studio",
+                    if (focusState.activeSession != null) {
+                        "Session running • ${focusState.profile.distractingApps.size} apps shielded"
+                    } else {
+                        "${focusState.focusMode.currentStreak}d streak • Ready to start"
+                    },
+                )
+                HomeNavTab.ROUTINES -> when (routinesSubTab) {
+                    0 -> Pair("Blocking", "${wellbeingState.wellbeing.blockedWebsites.size} sites • ${wellbeingState.wellbeing.blockedFeatures.size} shorts")
+                    1 -> Pair("Bedtime", if (bedtimeState.schedule.isScheduleOn) "Schedule Active" else "Schedule Off")
+                    else -> Pair("Notifications", "${notificationsState.notifications.size} messages")
+                }
+                HomeNavTab.PERMISSIONS -> when (setupSubTab) {
+                    0 -> Pair("Permissions", "System guardians & Device Admin")
+                    1 -> Pair(
+                        "Parental & Locks",
+                        if (parentalState.hasActiveHardBlock && parentalState.isAdminGranted) {
+                            "Uninstall protection locked"
+                        } else {
+                            "Tamper protection & Hard Locks"
+                        },
+                    )
+                    else -> Pair("Settings", "Theme, backups & diagnostics")
+                }
+            }
+            val inAppDetails = currentNavTab == HomeNavTab.APPS && dashboardState.selectedAppPackage != null
+
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
-                topBar = {
-                    Surface(color = MaterialTheme.colorScheme.background) {
-                        Column {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = "Mindful",
-                                    fontSize = 21.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    letterSpacing = 0.2.sp,
-                                )
-                                Spacer(modifier = Modifier.size(8.dp))
-                                MindfulPillBadge(text = statusText, color = statusColor)
-                                if (parentalState.controls.protectedAccess) {
-                                    Spacer(modifier = Modifier.size(6.dp))
-                                    MindfulPillBadge(
-                                        text = "PROTECTED",
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                                Spacer(modifier = Modifier.weight(1f))
-                                MindfulCircleIconButton(
-                                    icon = Icons.Rounded.Refresh,
-                                    contentDescription = "Refresh dashboard",
-                                    onClick = { dashboardViewModel.refresh() },
-                                )
-                                Spacer(modifier = Modifier.size(6.dp))
-                                MindfulCircleIconButton(
-                                    icon = Icons.Rounded.Settings,
-                                    contentDescription = "Settings",
-                                    onClick = {
-                                        selectedTab = HomeNavTab.PERMISSIONS.ordinal
-                                        setupSubTab = 2
-                                    },
-                                )
-                            }
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        }
-                    }
-                },
                 bottomBar = {
-                    Column {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            tonalElevation = 0.dp,
-                        ) {
-                            HomeNavTab.entries.forEachIndexed { index, tab ->
-                                val selected = selectedTab == index
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { selectedTab = index },
-                                    icon = {
-                                        Icon(
-                                            imageVector = tab.icon,
-                                            contentDescription = tab.label,
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            text = tab.label,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        )
-                                    },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                                        indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    ),
-                                )
-                            }
-                        }
-                    }
+                    MindfulBottomBar(
+                        destinations = HomeNavTab.entries.map {
+                            MindfulNavDestination(label = it.label, icon = it.icon)
+                        },
+                        selectedIndex = selectedTab,
+                        onSelect = { selectedTab = it },
+                    )
                 },
             ) { innerPadding ->
+            OneUiCollapsingLayout(
+                extendedTitle = headerTitle,
+                extendedSubtitle = headerSubtitle,
+                toolbarTitle = headerTitle,
+                resetKey = Triple(selectedTab, appsSubTab, setupSubTab to routinesSubTab),
+                forceCollapsed = inAppDetails,
+                badges = {
+                    MindfulPillBadge(text = statusText, color = statusColor)
+                    if (parentalState.controls.protectedAccess) {
+                        MindfulPillBadge(
+                            text = "PROTECTED",
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                },
+                actions = {
+                    MindfulCircleIconButton(
+                        icon = Icons.Rounded.Refresh,
+                        contentDescription = "Refresh dashboard",
+                        onClick = { dashboardViewModel.refresh() },
+                    )
+                    MindfulCircleIconButton(
+                        icon = Icons.Rounded.Settings,
+                        contentDescription = "Settings",
+                        onClick = {
+                            selectedTab = HomeNavTab.PERMISSIONS.ordinal
+                            setupSubTab = 2
+                        },
+                    )
+                },
+            ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
+                    .padding(bottom = innerPadding.calculateBottomPadding()),
             ) {
                 when (HomeNavTab.entries[selectedTab]) {
                     HomeNavTab.DASHBOARD -> DashboardTab(
@@ -407,6 +410,14 @@ fun MindfulNativeApp(
                         onOpenAppsTab = {
                             selectedTab = HomeNavTab.APPS.ordinal
                             appsSubTab = 0
+                        },
+                        onOpenFocusTab = {
+                            selectedTab = HomeNavTab.FOCUS.ordinal
+                        },
+                        onOpenAppDetails = { pkg ->
+                            selectedTab = HomeNavTab.APPS.ordinal
+                            appsSubTab = 0
+                            dashboardViewModel.selectAppForDetails(pkg)
                         },
                         onOpenWellbeingTab = {
                             selectedTab = HomeNavTab.ROUTINES.ordinal
@@ -607,6 +618,7 @@ fun MindfulNativeApp(
                 }
             }
             }
+            }
         }
     }
 }
@@ -766,20 +778,31 @@ private fun PermissionsTab(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        val grantedCount = permissions.count { it.isGranted() }
         MindfulSectionHeader(
-            title = "Permissions & System Services",
-            badge = "${permissions.count { it.isGranted() }}/${permissions.size} ACTIVE",
-            badgeColor = MindfulTokens.EmeraldGreen,
+            title = "System Services",
+            badge = "$grantedCount of ${permissions.size} Active",
+            badgeColor = if (grantedCount == permissions.size) {
+                MindfulTokens.EmeraldGreen
+            } else {
+                MindfulTokens.AmberYellow
+            },
         )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { refreshTick++ }, shape = RoundedCornerShape(10.dp)) {
-                Text("Refresh Status")
-            }
-            OutlinedButton(
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            MindfulActionButton(
+                text = "Refresh Status",
+                onClick = { refreshTick++ },
+                modifier = Modifier.weight(1f),
+            )
+            MindfulActionButton(
+                text = "Add Quick Tile",
                 onClick = {
                     controller.promptForQuickFocusTile { added ->
                         quickTileMessage = if (added) {
@@ -789,10 +812,9 @@ private fun PermissionsTab(
                         }
                     }
                 },
-                shape = RoundedCornerShape(10.dp),
-            ) {
-                Text("Add Quick Tile")
-            }
+                filled = false,
+                modifier = Modifier.weight(1f),
+            )
         }
 
         quickTileMessage?.let { msg ->
@@ -800,16 +822,19 @@ private fun PermissionsTab(
                 text = msg,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 8.dp),
             )
         }
 
-        permissions.forEach { item ->
-            val granted = item.isGranted()
-            MindfulCard {
+        MindfulGroupedBlock {
+            permissions.forEachIndexed { index, item ->
+                val granted = item.isGranted()
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Column(
                         modifier = Modifier.weight(1f),
@@ -817,20 +842,20 @@ private fun PermissionsTab(
                     ) {
                         Text(
                             text = item.title,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
                         )
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             MindfulPillBadge(
-                                text = if (granted) "GRANTED" else "REQUIRED",
+                                text = if (granted) "Granted" else "Required",
                                 color = if (granted) MindfulTokens.EmeraldGreen else MindfulTokens.AmberYellow,
                             )
                             if (item.title.startsWith("Device Admin") && granted && !canDisableAdmin) {
                                 MindfulPillBadge(
-                                    text = if (hasActiveHardBlock) "HARD-BLOCK LOCKED" else "LOCKED",
+                                    text = if (hasActiveHardBlock) "Hard-block locked" else "Locked",
                                     color = MindfulTokens.RoseRed,
                                 )
                             }
@@ -839,13 +864,13 @@ private fun PermissionsTab(
                             Text(
                                 text = when {
                                     granted && hasActiveHardBlock ->
-                                        "Uninstall protection is locked while a Hard Block is active."
+                                        "Uninstall protection locked until Hard Block expires."
                                     granted ->
-                                        "You can disable Device Admin whenever no Hard Block is running."
+                                        "Can be disabled anytime when no Hard Block runs."
                                     hasActiveHardBlock ->
-                                        "Enable Device Admin to prevent uninstalling Mindful during your active Hard Block."
+                                        "Enable Device Admin to block uninstalling during your Hard Block."
                                     else ->
-                                        "Optional tamper protection; locks uninstall automatically when a Hard Block runs."
+                                        "Optional tamper protection; locks uninstall automatically while a Hard Block runs."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -853,28 +878,29 @@ private fun PermissionsTab(
                         }
                     }
                     if (!granted) {
-                        Button(
+                        MindfulChip(
+                            label = "Grant",
+                            selected = true,
                             onClick = {
                                 item.request()
                                 refreshTick++
                                 onPermissionsChanged()
                             },
-                            shape = RoundedCornerShape(10.dp),
-                        ) {
-                            Text("Grant")
-                        }
+                        )
                     } else if (item.revoke != null) {
-                        OutlinedButton(
+                        MindfulChip(
+                            label = "Disable",
+                            selected = false,
                             onClick = {
                                 item.revoke.invoke()
                                 refreshTick++
                                 onPermissionsChanged()
                             },
-                            shape = RoundedCornerShape(10.dp),
-                        ) {
-                            Text("Disable")
-                        }
+                        )
                     }
+                }
+                if (index < permissions.lastIndex) {
+                    MindfulInsetDivider()
                 }
             }
         }
