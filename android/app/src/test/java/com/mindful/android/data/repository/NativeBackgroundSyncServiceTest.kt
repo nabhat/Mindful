@@ -1,9 +1,11 @@
 package com.mindful.android.data.repository
 
-import android.content.Context
-import androidx.room.Room
-import androidx.test.core.app.ApplicationProvider
-import com.mindful.android.data.local.MindfulDatabase
+import com.mindful.android.data.local.FakeAppRestrictionDao
+import com.mindful.android.data.local.FakeAppUsageDao
+import com.mindful.android.data.local.FakeCrashLogDao
+import com.mindful.android.data.local.FakeNotificationDao
+import com.mindful.android.data.local.FakeRestrictionGroupDao
+import com.mindful.android.data.local.FakeUniqueConfigDao
 import com.mindful.android.data.local.entities.AppRestrictionEntity
 import com.mindful.android.data.local.entities.AppUsageEntity
 import com.mindful.android.data.local.entities.BedtimeScheduleEntity
@@ -14,45 +16,59 @@ import com.mindful.android.data.local.entities.RestrictionGroupEntity
 import com.mindful.android.data.local.entities.WellbeingEntity
 import com.mindful.android.enums.PlatformFeatures
 import com.mindful.android.enums.ReminderType
-import com.mindful.android.helpers.storage.SharedPrefsHelper
 import com.mindful.android.models.AppRestriction
 import com.mindful.android.models.BedtimeSchedule
 import com.mindful.android.models.NotificationSettings
 import com.mindful.android.models.RestrictionGroup
 import com.mindful.android.models.Wellbeing
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 import java.util.Calendar
 import java.util.TimeZone
 
-@RunWith(RobolectricTestRunner::class)
 class NativeBackgroundSyncServiceTest {
 
-    private lateinit var context: Context
-    private lateinit var db: MindfulDatabase
+    private lateinit var appRestrictionDao: FakeAppRestrictionDao
+    private lateinit var appUsageDao: FakeAppUsageDao
+    private lateinit var restrictionGroupDao: FakeRestrictionGroupDao
+    private lateinit var notificationDao: FakeNotificationDao
+    private lateinit var crashLogDao: FakeCrashLogDao
+    private lateinit var uniqueConfigDao: FakeUniqueConfigDao
+    private var crashLogsJson = "[]"
+
+    private lateinit var service: NativeBackgroundSyncService
 
     @Before
     fun setUp() {
-        context = ApplicationProvider.getApplicationContext()
-        SharedPrefsHelper.clearCrashLogs(context)
-        db = Room.inMemoryDatabaseBuilder(context, MindfulDatabase::class.java)
-            .allowMainThreadQueries()
-            .build()
-    }
+        appRestrictionDao = FakeAppRestrictionDao()
+        appUsageDao = FakeAppUsageDao()
+        restrictionGroupDao = FakeRestrictionGroupDao()
+        notificationDao = FakeNotificationDao()
+        crashLogDao = FakeCrashLogDao()
+        uniqueConfigDao = FakeUniqueConfigDao()
+        crashLogsJson = "[]"
 
-    @After
-    fun tearDown() {
-        db.close()
+        service = NativeBackgroundSyncService(
+            appRestrictionDao = appRestrictionDao,
+            appUsageDao = appUsageDao,
+            restrictionGroupDao = restrictionGroupDao,
+            notificationDao = notificationDao,
+            crashLogDao = crashLogDao,
+            uniqueConfigDao = uniqueConfigDao,
+            pendingCrashLogStore = object : PendingCrashLogStore {
+                override fun readCrashLogsJson(): String = crashLogsJson
+                override fun clearCrashLogs() {
+                    crashLogsJson = "[]"
+                }
+            },
+        )
     }
 
     @Test
-    fun syncOnBootOrUpdate_loadsRoomConfigsPartitionsRestrictionsAndPushesToServices() {
-        db.appRestrictionDao().upsert(
+    fun syncOnBootOrUpdate_loadsConfigsPartitionsRestrictionsAndPushesToServices() {
+        appRestrictionDao.upsert(
             AppRestrictionEntity(
                 appPackage = "com.youtube",
                 timerSec = 900,
@@ -60,27 +76,27 @@ class NativeBackgroundSyncServiceTest {
                 reminderType = ReminderType.NOTIFICATION,
             )
         )
-        db.appRestrictionDao().upsert(
+        appRestrictionDao.upsert(
             AppRestrictionEntity(
                 appPackage = "com.unused",
                 timerSec = 0,
                 canAccessInternet = true,
             )
         )
-        db.restrictionGroupDao().insert(
+        restrictionGroupDao.insert(
             RestrictionGroupEntity(id = 1, groupName = "Social", timerSec = 1800, distractingApps = listOf("com.ig"))
         )
-        db.uniqueConfigDao().saveBedtimeSchedule(
+        uniqueConfigDao.saveBedtimeSchedule(
             BedtimeScheduleEntity(isScheduleOn = true, shouldStartDnd = true, scheduleStartTime = 1350)
         )
-        db.uniqueConfigDao().saveWellbeing(
+        uniqueConfigDao.saveWellbeing(
             WellbeingEntity(
                 allowedShortsTimeSec = 600,
                 blockedFeatures = listOf(PlatformFeatures.YOUTUBE_SHORTS),
                 blockNsfwSites = true,
             )
         )
-        db.uniqueConfigDao().saveNotificationSettings(
+        uniqueConfigDao.saveNotificationSettings(
             NotificationSettingsEntity(storeNonBatchedToo = true, batchedApps = listOf("com.chat"))
         )
 
@@ -117,7 +133,7 @@ class NativeBackgroundSyncServiceTest {
             }
         }
 
-        NativeBackgroundSyncService(context, db).syncOnBootOrUpdate(target)
+        service.syncOnBootOrUpdate(target)
 
         assertEquals(setOf("com.youtube"), pushedRestrictions?.keys)
         assertEquals(setOf("com.youtube"), pushedInternetBlocked)
@@ -129,9 +145,9 @@ class NativeBackgroundSyncServiceTest {
 
     @Test
     fun runMidnightReset_importsCrashLogsCleansOldHistoryAndBacksUpYesterdayUsage() {
-        SharedPrefsHelper.insertCrashLogToPrefs(context, IllegalStateException("Test crash"))
-        db.uniqueConfigDao().saveMindfulSettings(MindfulSettingsEntity(usageHistoryWeeks = 1))
-        db.uniqueConfigDao().saveNotificationSettings(NotificationSettingsEntity(notificationHistoryWeeks = 1))
+        crashLogsJson = """[{"appVersion":"1.2.0","timeStamp":1700000000000,"error":"Test crash","stackTrace":"trace"}]"""
+        uniqueConfigDao.saveMindfulSettings(MindfulSettingsEntity(usageHistoryWeeks = 1))
+        uniqueConfigDao.saveNotificationSettings(NotificationSettingsEntity(notificationHistoryWeeks = 1))
 
         val tz = TimeZone.getTimeZone("UTC")
         val nowMs = Calendar.getInstance(tz).apply {
@@ -146,20 +162,19 @@ class NativeBackgroundSyncServiceTest {
         val yesterdayStartMs = todayStartMs - 24L * 60L * 60L * 1000L
         val staleMs = yesterdayStartMs - 10L * 24L * 60L * 60L * 1000L
 
-        db.appUsageDao().upsertAll(
+        appUsageDao.upsertAll(
             listOf(
                 AppUsageEntity("com.stale", dateMs = staleMs, screenTimeSec = 100),
                 AppUsageEntity("com.recent", dateMs = yesterdayStartMs - 24L * 60L * 60L * 1000L, screenTimeSec = 200),
             )
         )
-        db.notificationDao().insertAll(
+        notificationDao.insertAll(
             listOf(
                 NotificationEntity(key = "stale", packageName = "com.a", timeStampMs = staleMs),
                 NotificationEntity(key = "keep", packageName = "com.a", timeStampMs = yesterdayStartMs),
             )
         )
 
-        val service = NativeBackgroundSyncService(context, db)
         service.runMidnightReset(
             nowMs = nowMs,
             timeZone = tz,
@@ -174,20 +189,20 @@ class NativeBackgroundSyncServiceTest {
                         "wifiData" to 120L,
                     )
                 )
-            }
+            },
         )
 
-        assertEquals(1, db.crashLogDao().fetchAll().size)
-        assertEquals("[]", SharedPrefsHelper.getCrashLogsArrayJsonString(context))
+        assertEquals(1, crashLogDao.fetchAll().size)
+        assertEquals("[]", crashLogsJson)
 
-        val remainingNotifications = db.notificationDao().fetchInRange(0L, nowMs)
+        val remainingNotifications = notificationDao.fetchInRange(0L, nowMs)
         assertEquals(listOf("keep"), remainingNotifications.map { it.key })
 
-        val yesterdayUsage = db.appUsageDao().fetchByDate(yesterdayStartMs)
+        val yesterdayUsage = appUsageDao.fetchByDate(yesterdayStartMs)
         assertEquals(1, yesterdayUsage.size)
         assertEquals("com.youtube", yesterdayUsage.first().packageName)
         assertEquals(420, yesterdayUsage.first().screenTimeSec)
-        assertEquals(1, db.appUsageDao().fetchInRange(0L, yesterdayStartMs - 1L).size)
-        assertTrue(db.appUsageDao().fetchInRange(0L, staleMs).isEmpty())
+        assertEquals(1, appUsageDao.fetchInRange(0L, yesterdayStartMs - 1L).size)
+        assertTrue(appUsageDao.fetchInRange(0L, staleMs).isEmpty())
     }
 }

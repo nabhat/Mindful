@@ -1,9 +1,7 @@
 package com.mindful.android.ui.dashboard
 
-import android.content.Context
-import androidx.room.Room
-import androidx.test.core.app.ApplicationProvider
-import com.mindful.android.data.local.MindfulDatabase
+import com.mindful.android.data.local.FakeAppRestrictionDao
+import com.mindful.android.data.local.FakeUniqueConfigDao
 import com.mindful.android.data.local.entities.SharedUniqueDataEntity
 import com.mindful.android.data.repository.AppRestrictionsRepository
 import com.mindful.android.data.repository.NativeServiceSyncTarget
@@ -13,39 +11,20 @@ import com.mindful.android.models.AppInfoItem
 import com.mindful.android.models.AppRestriction
 import com.mindful.android.models.AppUsageMetrics
 import com.mindful.android.models.RestrictionGroup
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Before
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 
-@RunWith(RobolectricTestRunner::class)
 class DashboardViewModelTest {
-
-    private lateinit var db: MindfulDatabase
-    private var lastSyncedRestrictions: Map<String, AppRestriction> = emptyMap()
-    private var lastSyncedBlockedApps: Set<String> = emptySet()
-
-    @Before
-    fun setUp() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        db = Room.inMemoryDatabaseBuilder(context, MindfulDatabase::class.java)
-            .allowMainThreadQueries()
-            .build()
-    }
-
-    @After
-    fun tearDown() {
-        db.close()
-    }
 
     @Test
     fun refresh_aggregatesUsageExcludesExcludedAppsAndAppliesFilterAndLimitUpdates() {
-        db.uniqueConfigDao().saveSharedUniqueData(
-            SharedUniqueDataEntity(excludedApps = listOf("com.launcher"))
-        )
+        val uniqueConfigDao = FakeUniqueConfigDao().apply {
+            saveSharedUniqueData(SharedUniqueDataEntity(excludedApps = listOf("com.launcher")))
+        }
+
+        var lastSyncedRestrictions: Map<String, AppRestriction> = emptyMap()
+        var lastSyncedBlockedApps: Set<String> = emptySet()
 
         val syncTarget = object : NativeServiceSyncTarget {
             override fun updateAppRestrictions(restrictions: HashMap<String, AppRestriction>) {
@@ -62,7 +41,7 @@ class DashboardViewModelTest {
             override fun updateNotificationSettingsJson(json: String) {}
         }
 
-        val restrictionsRepo = AppRestrictionsRepository(db.appRestrictionDao(), syncTarget)
+        val restrictionsRepo = AppRestrictionsRepository(FakeAppRestrictionDao(), syncTarget)
 
         val dataSource = object : DashboardDataSource {
             override fun loadDeviceApps(onResult: (List<AppInfoItem>) -> Unit) {
@@ -88,7 +67,7 @@ class DashboardViewModelTest {
             override fun loadLaunchCounts(): Map<String, Int> = mapOf("com.instagram" to 9)
             override fun loadShortsScreenTimeMs(): Long = 420_000L
             override fun loadExcludedPackages(): Set<String> =
-                db.uniqueConfigDao().loadSharedUniqueData()?.excludedApps?.toSet() ?: emptySet()
+                uniqueConfigDao.loadSharedUniqueData()?.excludedApps?.toSet() ?: emptySet()
         }
 
         val vm = DashboardViewModel(
@@ -105,14 +84,12 @@ class DashboardViewModelTest {
         assertEquals(listOf("com.instagram", "com.youtube"), state.filteredApps.map { it.packageName })
         assertEquals(9, state.launchCounts["com.instagram"])
 
-        // Filter & sort
         vm.updateSortType(UsageSortType.NETWORK_USAGE)
         assertEquals(listOf("com.youtube", "com.instagram"), vm.uiState.value.filteredApps.map { it.packageName })
 
         vm.updateSearchQuery("tube")
         assertEquals(listOf("com.youtube"), vm.uiState.value.filteredApps.map { it.packageName })
 
-        // Update single-app limit from UI
         vm.saveAppLimits(
             appPackage = "com.youtube",
             timerSec = 900,

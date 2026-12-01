@@ -32,6 +32,8 @@ import com.mindful.android.ui.dashboard.DashboardTab
 import com.mindful.android.ui.dashboard.DashboardViewModel
 import com.mindful.android.ui.focus.FocusTab
 import com.mindful.android.ui.focus.FocusViewModel
+import com.mindful.android.ui.wellbeing.WellbeingTab
+import com.mindful.android.ui.wellbeing.WellbeingViewModel
 
 data class PermissionCheckItem(
     val title: String,
@@ -40,10 +42,11 @@ data class PermissionCheckItem(
 )
 
 private enum class HomeNavTab(val label: String) {
-    DASHBOARD("Dashboard"),
+    DASHBOARD("Home"),
     APPS("Apps"),
     FOCUS("Focus"),
-    PERMISSIONS("Permissions"),
+    WELLBEING("Blocking"),
+    PERMISSIONS("Setup"),
 }
 
 @Composable
@@ -51,11 +54,13 @@ fun MindfulNativeApp(
     controller: MindfulCoreController,
     dashboardViewModel: DashboardViewModel,
     focusViewModel: FocusViewModel,
+    wellbeingViewModel: WellbeingViewModel,
     isSelfRestart: Boolean,
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val dashboardState by dashboardViewModel.uiState.collectAsState()
     val focusState by focusViewModel.uiState.collectAsState()
+    val wellbeingState by wellbeingViewModel.uiState.collectAsState()
 
     MaterialTheme {
         Scaffold(
@@ -107,6 +112,15 @@ fun MindfulNativeApp(
                         onFinishOrGiveUpSession = { success ->
                             focusViewModel.finishOrGiveUpSession(isSuccessful = success)
                         },
+                    )
+
+                    HomeNavTab.WELLBEING -> WellbeingTab(
+                        state = wellbeingState,
+                        onToggleFeature = wellbeingViewModel::toggleFeature,
+                        onSetAllowedShortsTimeSec = wellbeingViewModel::setAllowedShortsTimeSec,
+                        onToggleBlockNsfwSites = wellbeingViewModel::toggleBlockNsfwSites,
+                        onAddWebsite = wellbeingViewModel::addWebsite,
+                        onRemoveBlockedWebsite = wellbeingViewModel::removeBlockedWebsite,
                     )
 
                     HomeNavTab.PERMISSIONS -> PermissionsTab(controller = controller)

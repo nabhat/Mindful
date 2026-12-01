@@ -1,0 +1,346 @@
+package com.mindful.android.ui.wellbeing
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.mindful.android.enums.PlatformFeatures
+import com.mindful.android.utils.DateTimeUtils
+
+@Composable
+fun WellbeingTab(
+    state: WellbeingUiState,
+    onToggleFeature: (PlatformFeatures) -> Unit,
+    onSetAllowedShortsTimeSec: (Int) -> Unit,
+    onToggleBlockNsfwSites: () -> Unit,
+    onAddWebsite: (rawInput: String, isNsfw: Boolean) -> Unit,
+    onRemoveBlockedWebsite: (String) -> Unit,
+) {
+    var sectionIndex by remember { mutableIntStateOf(0) }
+    var urlInput by remember { mutableStateOf("") }
+    var pendingNsfwHost by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = "Shorts & Website Blocking",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+        )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = sectionIndex == 0,
+                onClick = { sectionIndex = 0 },
+                label = { Text("Short Content") },
+            )
+            FilterChip(
+                selected = sectionIndex == 1,
+                onClick = { sectionIndex = 1 },
+                label = { Text("Websites") },
+            )
+        }
+
+        if (sectionIndex == 0) {
+            ShortsBlockingSection(
+                state = state,
+                onToggleFeature = onToggleFeature,
+                onSetAllowedShortsTimeSec = onSetAllowedShortsTimeSec,
+            )
+        } else {
+            WebsitesBlockingSection(
+                state = state,
+                urlInput = urlInput,
+                onUrlInputChange = { urlInput = it },
+                onToggleBlockNsfwSites = onToggleBlockNsfwSites,
+                onAddNormalWebsite = {
+                    onAddWebsite(urlInput, false)
+                    urlInput = ""
+                },
+                onRequestAddNsfwWebsite = {
+                    if (urlInput.isNotBlank()) {
+                        pendingNsfwHost = urlInput
+                    }
+                },
+                onRemoveBlockedWebsite = onRemoveBlockedWebsite,
+            )
+        }
+    }
+
+    pendingNsfwHost?.let { candidate ->
+        AlertDialog(
+            onDismissRequest = { pendingNsfwHost = null },
+            title = { Text("Mark Website as NSFW?") },
+            text = {
+                Text("Custom NSFW websites cannot be removed once added. Block \"$candidate\" permanently?")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onAddWebsite(candidate, true)
+                        urlInput = ""
+                        pendingNsfwHost = null
+                    },
+                ) {
+                    Text("Block Anyway")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingNsfwHost = null }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ShortsBlockingSection(
+    state: WellbeingUiState,
+    onToggleFeature: (PlatformFeatures) -> Unit,
+    onSetAllowedShortsTimeSec: (Int) -> Unit,
+) {
+    val allowedSec = state.wellbeing.allowedShortsTimeSec
+    val shortsWatchedSec = (state.shortsScreenTimeMs / 1000L).toInt()
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = "Today's Short Content",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = DateTimeUtils.secondsToTimeStr(shortsWatchedSec),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = if (allowedSec < 0) {
+                    "Daily allowance: Block immediately"
+                } else {
+                    "Daily allowance: ${DateTimeUtils.minutesToTimeStr(allowedSec / 60)}"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+
+    Text("Daily Allowance", style = MaterialTheme.typography.titleSmall)
+    val presetsMin = listOf(0, 5, 15, 30, 60)
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        presetsMin.forEach { mins ->
+            val targetSec = if (mins == 0) -1 else mins * 60
+            FilterChip(
+                selected = allowedSec == targetSec,
+                onClick = { onSetAllowedShortsTimeSec(mins * 60) },
+                label = {
+                    Text(if (mins == 0) "Block (0m)" else DateTimeUtils.minutesToTimeStr(mins))
+                },
+            )
+        }
+    }
+
+    Text("Blocked Platforms", style = MaterialTheme.typography.titleSmall)
+    PlatformFeatures.entries.forEach { feature ->
+        val enabled = feature in state.wellbeing.blockedFeatures
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = feature.displayTitle(),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Switch(
+                    checked = enabled,
+                    onCheckedChange = { onToggleFeature(feature) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WebsitesBlockingSection(
+    state: WellbeingUiState,
+    urlInput: String,
+    onUrlInputChange: (String) -> Unit,
+    onToggleBlockNsfwSites: () -> Unit,
+    onAddNormalWebsite: () -> Unit,
+    onRequestAddNsfwWebsite: () -> Unit,
+    onRemoveBlockedWebsite: (String) -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Block Adult / NSFW Websites",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    text = "Filters built-in adult domains and custom NSFW entries.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(
+                checked = state.wellbeing.blockNsfwSites,
+                onCheckedChange = { onToggleBlockNsfwSites() },
+            )
+        }
+    }
+
+    OutlinedTextField(
+        value = urlInput,
+        onValueChange = onUrlInputChange,
+        label = { Text("Domain or URL (e.g. reddit.com)") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+
+    state.lastWebsiteMessage?.let { msg ->
+        Text(
+            text = msg,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Button(
+            onClick = onAddNormalWebsite,
+            enabled = urlInput.isNotBlank(),
+            modifier = Modifier.weight(1f),
+        ) {
+            Text("Block Site")
+        }
+        OutlinedButton(
+            onClick = onRequestAddNsfwWebsite,
+            enabled = urlInput.isNotBlank(),
+            modifier = Modifier.weight(1f),
+        ) {
+            Text("Mark NSFW")
+        }
+    }
+
+    Text(
+        text = "Blocked Websites (${state.wellbeing.blockedWebsites.size})",
+        style = MaterialTheme.typography.titleSmall,
+    )
+    if (state.wellbeing.blockedWebsites.isEmpty()) {
+        Text(
+            text = "No custom blocked websites.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    } else {
+        state.wellbeing.blockedWebsites.forEach { host ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(host, style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = { onRemoveBlockedWebsite(host) }) {
+                        Text("Remove")
+                    }
+                }
+            }
+        }
+    }
+
+    if (state.wellbeing.nsfwWebsites.isNotEmpty()) {
+        Text(
+            text = "Custom NSFW Websites (${state.wellbeing.nsfwWebsites.size})",
+            style = MaterialTheme.typography.titleSmall,
+        )
+        state.wellbeing.nsfwWebsites.forEach { host ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(host, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        text = "Locked",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun PlatformFeatures.displayTitle(): String = when (this) {
+    PlatformFeatures.INSTAGRAM_REELS -> "Instagram Reels"
+    PlatformFeatures.INSTAGRAM_EXPLORE -> "Instagram Explore"
+    PlatformFeatures.SNAPCHAT_SPOTLIGHT -> "Snapchat Spotlight"
+    PlatformFeatures.SNAPCHAT_DISCOVER -> "Snapchat Discover"
+    PlatformFeatures.FACEBOOK_REELS -> "Facebook Reels"
+    PlatformFeatures.REDDIT_SHORTS -> "Reddit Shorts"
+    PlatformFeatures.YOUTUBE_SHORTS -> "YouTube Shorts"
+}

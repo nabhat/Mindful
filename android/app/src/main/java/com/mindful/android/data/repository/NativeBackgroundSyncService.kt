@@ -5,6 +5,12 @@ import com.mindful.android.MindfulCoreController
 import com.mindful.android.core.MidnightRetentionPlanner
 import com.mindful.android.core.RestrictionSyncPlanner
 import com.mindful.android.data.local.MindfulDatabase
+import com.mindful.android.data.local.dao.AppRestrictionDao
+import com.mindful.android.data.local.dao.AppUsageDao
+import com.mindful.android.data.local.dao.CrashLogDao
+import com.mindful.android.data.local.dao.NotificationDao
+import com.mindful.android.data.local.dao.RestrictionGroupDao
+import com.mindful.android.data.local.dao.UniqueConfigDao
 import com.mindful.android.data.local.entities.AppUsageEntity
 import com.mindful.android.data.local.entities.BedtimeScheduleEntity
 import com.mindful.android.data.local.entities.CrashLogEntity
@@ -25,6 +31,21 @@ interface NativeServiceSyncTarget {
     fun updateBedtimeScheduleJson(json: String)
     fun updateWellBeingSettingsJson(json: String)
     fun updateNotificationSettingsJson(json: String)
+}
+
+interface PendingCrashLogStore {
+    fun readCrashLogsJson(): String
+    fun clearCrashLogs()
+}
+
+class SharedPrefsCrashLogStore(
+    private val context: Context,
+) : PendingCrashLogStore {
+    override fun readCrashLogsJson(): String =
+        SharedPrefsHelper.getCrashLogsArrayJsonString(context)
+
+    override fun clearCrashLogs() =
+        SharedPrefsHelper.clearCrashLogs(context)
 }
 
 class MindfulControllerSyncTarget(
@@ -50,14 +71,29 @@ class MindfulControllerSyncTarget(
 }
 
 /**
- * Coordinates startup service initialization and midnight retention/backup tasks using Room.
+ * Coordinates startup service initialization and midnight retention/backup tasks using Room DAOs.
  */
 class NativeBackgroundSyncService(
-    private val context: Context,
-    private val database: MindfulDatabase,
+    private val appRestrictionDao: AppRestrictionDao,
+    private val appUsageDao: AppUsageDao,
+    private val restrictionGroupDao: RestrictionGroupDao,
+    private val notificationDao: NotificationDao,
+    private val crashLogDao: CrashLogDao,
+    private val uniqueConfigDao: UniqueConfigDao,
+    private val pendingCrashLogStore: PendingCrashLogStore,
 ) {
+    constructor(context: Context, database: MindfulDatabase) : this(
+        appRestrictionDao = database.appRestrictionDao(),
+        appUsageDao = database.appUsageDao(),
+        restrictionGroupDao = database.restrictionGroupDao(),
+        notificationDao = database.notificationDao(),
+        crashLogDao = database.crashLogDao(),
+        uniqueConfigDao = database.uniqueConfigDao(),
+        pendingCrashLogStore = SharedPrefsCrashLogStore(context),
+    )
+
     fun syncOnBootOrUpdate(target: NativeServiceSyncTarget) {
-        val restrictionRecords = database.appRestrictionDao().fetchAll().map { it.toSyncRecord() }
+        val restrictionRecords = appRestrictionDao.fetchAll().map { it.toSyncRecord() }
         val partitioned = RestrictionSyncPlanner.partitionRestrictions(restrictionRecords)
 
         val activeMap = HashMap<String, AppRestriction>()
@@ -66,19 +102,18 @@ class NativeBackgroundSyncService(
         target.updateInternetBlockedApps(partitioned.internetBlockedPackages.toSet())
 
         val groupsMap = HashMap<Int, RestrictionGroup>()
-        database.restrictionGroupDao().fetchAll().forEach { group ->
+        restrictionGroupDao.fetchAll().forEach { group ->
             groupsMap[group.id] = group.toModel()
         }
         target.updateRestrictionGroups(groupsMap)
 
-        val uniqueDao = database.uniqueConfigDao()
-        val bedtime = uniqueDao.loadBedtimeSchedule() ?: BedtimeScheduleEntity()
+        val bedtime = uniqueConfigDao.loadBedtimeSchedule() ?: BedtimeScheduleEntity()
         target.updateBedtimeScheduleJson(bedtime.toServiceJson())
 
-        val wellbeing = uniqueDao.loadWellbeing() ?: WellbeingEntity()
+        val wellbeing = uniqueConfigDao.loadWellbeing() ?: WellbeingEntity()
         target.updateWellBeingSettingsJson(wellbeing.toServiceJson())
 
-        val notificationSettings = uniqueDao.loadNotificationSettings() ?: NotificationSettingsEntity()
+        val notificationSettings = uniqueConfigDao.loadNotificationSettings() ?: NotificationSettingsEntity()
         target.updateNotificationSettingsJson(notificationSettings.toServiceJson())
     }
 
@@ -89,9 +124,8 @@ class NativeBackgroundSyncService(
     ) {
         importPendingCrashLogs()
 
-        val uniqueDao = database.uniqueConfigDao()
-        val settings = uniqueDao.loadMindfulSettings() ?: MindfulSettingsEntity()
-        val notificationSettings = uniqueDao.loadNotificationSettings() ?: NotificationSettingsEntity()
+        val settings = uniqueConfigDao.loadMindfulSettings() ?: MindfulSettingsEntity()
+        val notificationSettings = uniqueConfigDao.loadNotificationSettings() ?: NotificationSettingsEntity()
 
         val window = MidnightRetentionPlanner.computeWindow(
             nowMs = nowMs,
@@ -100,8 +134,8 @@ class NativeBackgroundSyncService(
             notificationHistoryWeeks = notificationSettings.notificationHistoryWeeks,
         )
 
-        database.notificationDao().deleteBefore(window.notificationDeleteBeforeSec * 1000L)
-        database.appUsageDao().deleteBefore(window.usageDeleteBeforeMs)
+        notificationDao.deleteBefore(window.notificationDeleteBeforeSec * 1000L)
+        appUsageDao.deleteBefore(window.usageDeleteBeforeMs)
 
         val rawUsages = usageFetcher(window.yesterdayStartMs, window.todayStartMs)
         val entities = rawUsages.mapNotNull { entry ->
@@ -118,12 +152,12 @@ class NativeBackgroundSyncService(
             )
         }
         if (entities.isNotEmpty()) {
-            database.appUsageDao().upsertAll(entities)
+            appUsageDao.upsertAll(entities)
         }
     }
 
     private fun importPendingCrashLogs() {
-        val rawJson = SharedPrefsHelper.getCrashLogsArrayJsonString(context)
+        val rawJson = pendingCrashLogStore.readCrashLogsJson()
         val parsed = runCatching { JSONArray(rawJson) }.getOrNull() ?: return
         if (parsed.length() == 0) return
 
@@ -137,8 +171,8 @@ class NativeBackgroundSyncService(
             )
         }
         if (logs.isNotEmpty()) {
-            database.crashLogDao().insertAll(logs)
-            SharedPrefsHelper.clearCrashLogs(context)
+            crashLogDao.insertAll(logs)
+            pendingCrashLogStore.clearCrashLogs()
         }
     }
 }

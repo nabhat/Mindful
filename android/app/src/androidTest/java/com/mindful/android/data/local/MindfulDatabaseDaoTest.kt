@@ -3,6 +3,7 @@ package com.mindful.android.data.local
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mindful.android.data.local.entities.AppRestrictionEntity
 import com.mindful.android.data.local.entities.AppUsageEntity
 import com.mindful.android.data.local.entities.BedtimeScheduleEntity
@@ -29,9 +30,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 
-@RunWith(RobolectricTestRunner::class)
+@RunWith(AndroidJUnit4::class)
 class MindfulDatabaseDaoTest {
 
     private lateinit var db: MindfulDatabase

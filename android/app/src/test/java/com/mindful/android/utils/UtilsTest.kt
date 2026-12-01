@@ -26,6 +26,7 @@ class UtilsTest {
     fun parseHostNameFromUrl_extractsAndStripsMobilePrefixes() {
         assertEquals("youtube.com", Utils.parseHostNameFromUrl("https://m.youtube.com/watch?v=123"))
         assertEquals("facebook.com", Utils.parseHostNameFromUrl("https://mobile.facebook.com/feed"))
+        assertEquals("example.com", Utils.parseHostNameFromUrl("https://www.example.com/path/page"))
         assertEquals("example.com", Utils.parseHostNameFromUrl("https://example.com/path/page"))
         assertEquals("reddit.com", Utils.parseHostNameFromUrl("www.reddit.com/r/android"))
         assertEquals("instagram.com", Utils.parseHostNameFromUrl("m.instagram.com/reels"))

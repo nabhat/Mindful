@@ -1,48 +1,26 @@
 package com.mindful.android.ui.focus
 
-import android.content.Context
-import androidx.room.Room
-import androidx.test.core.app.ApplicationProvider
-import com.mindful.android.data.local.MindfulDatabase
+import com.mindful.android.data.local.FakeFocusDao
+import com.mindful.android.data.local.FakeUniqueConfigDao
 import com.mindful.android.data.repository.FocusRepository
 import com.mindful.android.data.repository.FocusServiceTarget
 import com.mindful.android.enums.SessionState
 import com.mindful.android.enums.SessionType
 import com.mindful.android.models.FocusSession
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 
-@RunWith(RobolectricTestRunner::class)
 class FocusViewModelTest {
-
-    private lateinit var db: MindfulDatabase
-    private val serviceCalls = mutableListOf<String>()
-
-    @Before
-    fun setUp() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        db = Room.inMemoryDatabaseBuilder(context, MindfulDatabase::class.java)
-            .allowMainThreadQueries()
-            .build()
-    }
-
-    @After
-    fun tearDown() {
-        db.close()
-    }
 
     @Test
     fun focusLifecycle_configuresProfileStartsSessionUpdatesReflectionAndCompletes() {
+        val serviceCalls = mutableListOf<String>()
         val repo = FocusRepository(
-            focusDao = db.focusDao(),
-            uniqueConfigDao = db.uniqueConfigDao(),
+            focusDao = FakeFocusDao(),
+            uniqueConfigDao = FakeUniqueConfigDao(),
             serviceTarget = object : FocusServiceTarget {
                 override fun updateFocusSession(session: FocusSession) {
                     serviceCalls.add("update:${session.distractingApps.size}")
@@ -71,7 +49,6 @@ class FocusViewModelTest {
         assertNotNull(vm.uiState.value.activeSession)
         assertEquals(listOf("update:1"), serviceCalls)
 
-        // Adding another distracting app mid-session syncs service immediately
         vm.toggleDistractingApp("com.instagram")
         assertEquals(listOf("update:1", "update:2"), serviceCalls)
 
