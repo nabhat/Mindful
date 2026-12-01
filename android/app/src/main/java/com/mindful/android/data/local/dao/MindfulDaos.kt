@@ -32,6 +32,9 @@ interface AppRestrictionDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun upsertAll(restrictions: List<AppRestrictionEntity>)
+
+    @Query("DELETE FROM app_restriction_table")
+    fun clearAll()
 }
 
 @Dao
@@ -68,6 +71,9 @@ interface RestrictionGroupDao {
 
     @Query("DELETE FROM restriction_groups_table WHERE id = :id")
     fun deleteById(id: Int): Int
+
+    @Query("DELETE FROM restriction_groups_table")
+    fun clearAll()
 }
 
 @Dao

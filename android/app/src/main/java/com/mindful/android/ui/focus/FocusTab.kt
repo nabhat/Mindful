@@ -1,23 +1,17 @@
 package com.mindful.android.ui.focus
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -25,7 +19,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.mindful.android.enums.SessionState
 import com.mindful.android.enums.SessionType
 import com.mindful.android.models.AppInfoItem
+import com.mindful.android.ui.routines.AppChecklistDialog
 import com.mindful.android.utils.DateTimeUtils
 import kotlin.math.max
 
@@ -311,7 +305,8 @@ fun FocusTab(
     }
 
     if (showAppPicker) {
-        DistractingAppsPickerDialog(
+        AppChecklistDialog(
+            title = "Distracting Apps",
             apps = installedApps,
             selectedPackages = state.profile.distractingApps.toSet(),
             onToggleApp = onToggleDistractingApp,
@@ -354,65 +349,6 @@ private fun FocusStatCard(
             )
         }
     }
-}
-
-@Composable
-private fun DistractingAppsPickerDialog(
-    apps: List<AppInfoItem>,
-    selectedPackages: Set<String>,
-    onToggleApp: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var query by remember { mutableStateOf("") }
-    val filtered = remember(apps, query) {
-        val q = query.trim().lowercase()
-        apps.filter {
-            q.isEmpty() || it.name.lowercase().contains(q) || it.packageName.lowercase().contains(q)
-        }.sortedBy { it.name.lowercase() }
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Distracting Apps") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    label = { Text("Search apps") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
-                    items(filtered, key = { it.packageName }) { app ->
-                        val checked = app.packageName in selectedPackages
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onToggleApp(app.packageName) }
-                                .padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(
-                                checked = checked,
-                                onCheckedChange = { onToggleApp(app.packageName) },
-                            )
-                            Text(
-                                text = app.name,
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(start = 8.dp),
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Done")
-            }
-        },
-    )
 }
 
 private fun SessionType.displayLabel(): String =

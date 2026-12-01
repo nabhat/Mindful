@@ -36,7 +36,7 @@ object AppUsageFilter {
         reverse: Boolean = false,
     ): List<AppInfoItem> {
         val trimmedQuery = query.trim().lowercase()
-        var filtered = apps.filter { app ->
+        var filtered = apps.distinctBy { it.packageName }.filter { app ->
             val matchesQuery = trimmedQuery.isEmpty() ||
                 app.name.lowercase().contains(trimmedQuery) ||
                 app.packageName.lowercase().contains(trimmedQuery)

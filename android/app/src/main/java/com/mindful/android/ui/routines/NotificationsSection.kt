@@ -326,7 +326,7 @@ internal fun AppChecklistDialog(
     var query by remember { mutableStateOf("") }
     val filtered = remember(apps, query) {
         val q = query.trim().lowercase()
-        apps.filter {
+        apps.distinctBy { it.packageName }.filter {
             q.isEmpty() || it.name.lowercase().contains(q) || it.packageName.lowercase().contains(q)
         }.sortedBy { it.name.lowercase() }
     }

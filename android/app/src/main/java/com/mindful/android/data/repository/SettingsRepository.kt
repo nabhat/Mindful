@@ -1,11 +1,17 @@
 package com.mindful.android.data.repository
 
 import com.mindful.android.MindfulCoreController
+import com.mindful.android.data.local.dao.AppRestrictionDao
 import com.mindful.android.data.local.dao.CrashLogDao
+import com.mindful.android.data.local.dao.RestrictionGroupDao
 import com.mindful.android.data.local.dao.UniqueConfigDao
+import com.mindful.android.data.local.entities.BedtimeScheduleEntity
 import com.mindful.android.data.local.entities.CrashLogEntity
 import com.mindful.android.data.local.entities.MindfulSettingsEntity
+import com.mindful.android.data.local.entities.NotificationSettingsEntity
+import com.mindful.android.data.local.entities.ParentalControlsEntity
 import com.mindful.android.data.local.entities.SharedUniqueDataEntity
+import com.mindful.android.data.local.entities.WellbeingEntity
 import com.mindful.android.enums.AppThemeMode
 import com.mindful.android.enums.DefaultHomeTab
 import org.json.JSONArray
@@ -35,6 +41,8 @@ class SettingsRepository(
     private val crashLogDao: CrashLogDao,
     private val pendingCrashLogStore: PendingCrashLogStore,
     private val settingsSyncTarget: SettingsServiceTarget,
+    private val appRestrictionDao: AppRestrictionDao? = null,
+    private val restrictionGroupDao: RestrictionGroupDao? = null,
 ) {
     companion object {
         const val DAILY_EMERGENCY_PASSES = 3
@@ -60,6 +68,12 @@ class SettingsRepository(
 
     fun markOnboardingDone(): MindfulSettingsEntity =
         saveSettings(loadSettings().copy(isOnboardingDone = true))
+
+    fun setAccentColor(colorName: String): MindfulSettingsEntity =
+        saveSettings(loadSettings().copy(accentColor = colorName))
+
+    fun setLocaleCode(code: String): MindfulSettingsEntity =
+        saveSettings(loadSettings().copy(localeCode = code))
 
     fun loadExcludedApps(): List<String> =
         uniqueConfigDao.loadSharedUniqueData()?.excludedApps ?: emptyList()
@@ -124,6 +138,55 @@ class SettingsRepository(
     fun clearCrashLogs() {
         crashLogDao.clearAll()
         pendingCrashLogStore.clearCrashLogs()
+    }
+
+    fun buildCrashLogsExportJson(deviceInfo: Map<String, Any>): String =
+        SettingsBackupCodec.encodeCrashLogsExport(
+            deviceInfo = deviceInfo,
+            logs = loadCrashLogs(),
+        )
+
+    fun exportBackupJson(): String = SettingsBackupCodec.encodeBackup(
+        settings = loadSettings(),
+        controls = uniqueConfigDao.loadParentalControls() ?: ParentalControlsEntity(),
+        bedtime = uniqueConfigDao.loadBedtimeSchedule() ?: BedtimeScheduleEntity(),
+        wellbeing = uniqueConfigDao.loadWellbeing() ?: WellbeingEntity(),
+        notificationSettings = uniqueConfigDao.loadNotificationSettings() ?: NotificationSettingsEntity(),
+        sharedData = uniqueConfigDao.loadSharedUniqueData() ?: SharedUniqueDataEntity(),
+        appRestrictions = appRestrictionDao?.fetchAll().orEmpty(),
+        restrictionGroups = restrictionGroupDao?.fetchAll().orEmpty(),
+    )
+
+    fun importBackupJson(json: String) {
+        val snapshot = SettingsBackupCodec.decodeBackup(json)
+        uniqueConfigDao.saveMindfulSettings(snapshot.settings)
+        uniqueConfigDao.saveParentalControls(snapshot.controls)
+        uniqueConfigDao.saveBedtimeSchedule(snapshot.bedtime)
+        uniqueConfigDao.saveWellbeing(snapshot.wellbeing)
+        uniqueConfigDao.saveNotificationSettings(snapshot.notificationSettings)
+        uniqueConfigDao.saveSharedUniqueData(snapshot.sharedData)
+
+        appRestrictionDao?.let { dao ->
+            dao.clearAll()
+            dao.upsertAll(snapshot.appRestrictions)
+        }
+        restrictionGroupDao?.let { dao ->
+            dao.clearAll()
+            snapshot.restrictionGroups.forEach { dao.insert(it) }
+        }
+        settingsSyncTarget.updateExcludedAppsJson(JSONArray(snapshot.sharedData.excludedApps).toString())
+    }
+
+    fun resetAllData() {
+        uniqueConfigDao.saveMindfulSettings(MindfulSettingsEntity(isOnboardingDone = true))
+        uniqueConfigDao.saveParentalControls(ParentalControlsEntity())
+        uniqueConfigDao.saveBedtimeSchedule(BedtimeScheduleEntity())
+        uniqueConfigDao.saveWellbeing(WellbeingEntity())
+        uniqueConfigDao.saveNotificationSettings(NotificationSettingsEntity())
+        uniqueConfigDao.saveSharedUniqueData(SharedUniqueDataEntity())
+        appRestrictionDao?.clearAll()
+        restrictionGroupDao?.clearAll()
+        settingsSyncTarget.updateExcludedAppsJson("[]")
     }
 
     private fun importPendingCrashLogs() {

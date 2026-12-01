@@ -52,7 +52,7 @@ class ControllerDashboardDataSource(
                     iconBytes = iconBytes,
                 )
             }
-            onResult(items)
+            onResult(items.distinctBy { it.packageName })
         }
     }
 
@@ -142,7 +142,8 @@ class DashboardViewModel(
             val launchCounts = dataSource.loadLaunchCounts()
             val shortsMs = dataSource.loadShortsScreenTimeMs()
 
-            dataSource.loadDeviceApps { apps ->
+            dataSource.loadDeviceApps { rawApps ->
+                val apps = rawApps.distinctBy { it.packageName }
                 dataSource.loadTodaysUsage { rawUsages ->
                     val filteredUsages = rawUsages.filterKeys { it !in excluded }
                     val total = AppUsageFilter.aggregateUsage(filteredUsages)

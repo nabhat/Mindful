@@ -24,10 +24,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
+import com.mindful.android.ui.settings.MindfulThemePalette
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -200,8 +199,10 @@ fun MindfulNativeApp(
             if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
 
-        isDark -> darkColorScheme()
-        else -> lightColorScheme()
+        else -> MindfulThemePalette.colorSchemeForAccent(
+            accentName = settingsState.settings.accentColor,
+            isDark = isDark,
+        )
     }
 
     val colorScheme = if (isDark && settingsState.settings.useAmoledDark) {
@@ -400,15 +401,56 @@ fun MindfulNativeApp(
                                 state = settingsState,
                                 installedApps = dashboardState.allApps,
                                 onSetThemeMode = settingsViewModel::setThemeMode,
+                                onSetAccentColor = settingsViewModel::setAccentColor,
                                 onToggleAmoledDark = settingsViewModel::toggleAmoledDark,
                                 onToggleDynamicColors = settingsViewModel::toggleDynamicColors,
                                 onSetDefaultHomeTab = settingsViewModel::setDefaultHomeTab,
                                 onSetUsageHistoryWeeks = settingsViewModel::setUsageHistoryWeeks,
+                                onSetLocaleCode = { code ->
+                                    settingsViewModel.setLocaleCode(code)
+                                    controller.updateLocale(code)
+                                },
+                                onOpenAutoStartSettings = {
+                                    val opened = controller.openAutoStartSettings()
+                                    if (!opened) {
+                                        settingsViewModel.setStatusMessage(
+                                            "Auto-start settings unavailable on this device; use Battery Optimization in Setup.",
+                                        )
+                                    }
+                                },
                                 onToggleExcludedApp = { pkg ->
                                     settingsViewModel.toggleExcludedApp(pkg)
                                     dashboardViewModel.refresh()
                                 },
                                 onTriggerEmergencyPause = settingsViewModel::triggerEmergencyPause,
+                                onPrepareBackupExport = settingsViewModel::prepareBackupExport,
+                                onImportBackupJson = { json ->
+                                    settingsViewModel.importBackupJson(json) {
+                                        dashboardViewModel.refresh()
+                                        wellbeingViewModel.refresh()
+                                        bedtimeViewModel.refresh()
+                                        notificationsViewModel.refresh()
+                                        restrictionGroupsViewModel.refresh()
+                                        parentalControlsViewModel.refresh()
+                                    }
+                                },
+                                onResetAllData = {
+                                    settingsViewModel.resetAllData {
+                                        dashboardViewModel.refresh()
+                                        wellbeingViewModel.refresh()
+                                        bedtimeViewModel.refresh()
+                                        notificationsViewModel.refresh()
+                                        restrictionGroupsViewModel.refresh()
+                                        parentalControlsViewModel.refresh()
+                                    }
+                                },
+                                onPrepareCrashLogsExport = { onReady ->
+                                    settingsViewModel.prepareCrashLogsExport(
+                                        deviceInfo = controller.getDeviceInfo(),
+                                        onReady = onReady,
+                                    )
+                                },
+                                onStatusMessage = settingsViewModel::setStatusMessage,
                                 onRefreshCrashLogs = { settingsViewModel.refresh() },
                                 onClearCrashLogs = settingsViewModel::clearCrashLogs,
                                 onLaunchUrl = controller::launchUrl,

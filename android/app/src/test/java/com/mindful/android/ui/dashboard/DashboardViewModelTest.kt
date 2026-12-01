@@ -49,6 +49,7 @@ class DashboardViewModelTest {
                 onResult(
                     listOf(
                         AppInfoItem("YouTube", "com.youtube", false),
+                        AppInfoItem("YouTube Duplicate", "com.youtube", false),
                         AppInfoItem("Instagram", "com.instagram", false),
                         AppInfoItem("Launcher", "com.launcher", true),
                     )
@@ -89,6 +90,7 @@ class DashboardViewModelTest {
 
         val state = vm.uiState.value
         assertFalse(state.isLoading)
+        assertEquals(1, state.allApps.count { it.packageName == "com.youtube" })
         assertEquals(3000, state.totalUsage.screenTimeSec)
         assertEquals(800, state.totalUsage.totalDataKb)
         assertEquals(420_000L, state.shortsScreenTimeMs)

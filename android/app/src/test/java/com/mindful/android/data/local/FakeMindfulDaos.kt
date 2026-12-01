@@ -36,6 +36,10 @@ class FakeAppRestrictionDao : AppRestrictionDao {
     override fun upsertAll(restrictions: List<AppRestrictionEntity>) {
         restrictions.forEach { store[it.appPackage] = it }
     }
+
+    override fun clearAll() {
+        store.clear()
+    }
 }
 
 class FakeAppUsageDao : AppUsageDao {
@@ -83,6 +87,10 @@ class FakeRestrictionGroupDao : RestrictionGroupDao {
     }
 
     override fun deleteById(id: Int): Int = if (store.remove(id) != null) 1 else 0
+
+    override fun clearAll() {
+        store.clear()
+    }
 }
 
 class FakeNotificationDao : NotificationDao {

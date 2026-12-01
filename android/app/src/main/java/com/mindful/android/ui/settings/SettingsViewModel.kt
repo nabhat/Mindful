@@ -19,6 +19,7 @@ data class SettingsUiState(
     val remainingEmergencyPasses: Int = SettingsRepository.DAILY_EMERGENCY_PASSES,
     val appVersion: String = "",
     val emergencyMessage: String? = null,
+    val statusMessage: String? = null,
 )
 
 class SettingsViewModel(
@@ -60,6 +61,55 @@ class SettingsViewModel(
     fun setDefaultHomeTab(tab: DefaultHomeTab) = mutateSettings { repository.setDefaultHomeTab(tab) }
     fun setUsageHistoryWeeks(weeks: Int) = mutateSettings { repository.setUsageHistoryWeeks(weeks) }
     fun markOnboardingDone() = mutateSettings { repository.markOnboardingDone() }
+    fun setAccentColor(colorName: String) = mutateSettings { repository.setAccentColor(colorName) }
+    fun setLocaleCode(code: String) = mutateSettings { repository.setLocaleCode(code) }
+
+    fun prepareBackupExport(onReady: (String) -> Unit) {
+        execute {
+            val json = repository.exportBackupJson()
+            _uiState.update { it.copy(statusMessage = null) }
+            onReady(json)
+        }
+    }
+
+    fun prepareCrashLogsExport(
+        deviceInfo: Map<String, Any>,
+        onReady: (String) -> Unit,
+    ) {
+        execute {
+            val json = repository.buildCrashLogsExportJson(deviceInfo)
+            onReady(json)
+        }
+    }
+
+    fun importBackupJson(json: String, onRestored: () -> Unit = {}) {
+        execute {
+            runCatching { repository.importBackupJson(json) }
+                .onSuccess {
+                    refresh()
+                    onRestored()
+                    _uiState.update { it.copy(statusMessage = "Backup restored cleanly.") }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(statusMessage = err.message ?: "Failed to restore backup.")
+                    }
+                }
+        }
+    }
+
+    fun resetAllData(onReset: () -> Unit = {}) {
+        execute {
+            repository.resetAllData()
+            refresh()
+            onReset()
+            _uiState.update { it.copy(statusMessage = "All Mindful settings & restrictions reset.") }
+        }
+    }
+
+    fun setStatusMessage(message: String?) {
+        _uiState.update { it.copy(statusMessage = message) }
+    }
 
     fun toggleExcludedApp(packageName: String) {
         execute {

@@ -169,6 +169,8 @@ class MainActivity : AppCompatActivity() {
                 crashLogDao = database.crashLogDao(),
                 pendingCrashLogStore = SharedPrefsCrashLogStore(this),
                 settingsSyncTarget = ControllerSettingsServiceTarget(coreController),
+                appRestrictionDao = database.appRestrictionDao(),
+                restrictionGroupDao = database.restrictionGroupDao(),
             ),
             appVersionProvider = {
                 coreController.getDeviceInfo()["mindfulVersion"]?.toString() ?: "1.2.0"
