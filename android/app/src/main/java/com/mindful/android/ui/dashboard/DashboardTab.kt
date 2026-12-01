@@ -20,10 +20,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.mindful.android.domain.parental.HardBlockPolicy
+import com.mindful.android.ui.theme.MindfulAppIcon
 import com.mindful.android.ui.theme.MindfulCard
+import com.mindful.android.ui.theme.MindfulPillBadge
 import com.mindful.android.ui.theme.MindfulSectionHeader
 import com.mindful.android.ui.theme.MindfulStatTile
 import com.mindful.android.ui.theme.MindfulTokens
@@ -38,9 +43,11 @@ fun DashboardTab(
     onOpenAppsTab: () -> Unit,
     onOpenPermissionsTab: () -> Unit,
 ) {
-    val activeLimitCount = state.restrictions.values.count {
-        it.timerSec > 0 || it.launchLimit > 0 || it.periodDurationInMins > 0 || !it.canAccessInternet
-    }
+    val activeLimitCount = HardBlockPolicy.countGuardedApps(state.restrictions.values)
+    val hardBlockedRestrictions = state.restrictions.values
+        .filter { HardBlockPolicy.isActive(it.hardBlockUntilMs) }
+        .sortedBy { it.hardBlockUntilMs }
+    val appsByPackage = state.allApps.associateBy { it.packageName }
 
     Column(
         modifier = Modifier
@@ -97,10 +104,60 @@ fun DashboardTab(
                 modifier = Modifier.weight(1f),
                 label = "Active Guards",
                 value = activeLimitCount.toString(),
-                subtitle = "Timers, launches & VPN",
+                subtitle = if (hardBlockedRestrictions.isNotEmpty()) {
+                    "${hardBlockedRestrictions.size} hard block • Timers & VPN"
+                } else {
+                    "Hard blocks, timers & VPN"
+                },
                 accent = MindfulTokens.EmeraldGreen,
                 icon = Icons.Rounded.Shield,
             )
+        }
+
+        if (hardBlockedRestrictions.isNotEmpty()) {
+            MindfulCard(onClick = onOpenAppsTab) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Active App Hard Blocks",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    MindfulPillBadge(
+                        text = "${hardBlockedRestrictions.size} LOCKED",
+                        color = MindfulTokens.RoseRed,
+                    )
+                }
+                hardBlockedRestrictions.forEach { restriction ->
+                    val app = appsByPackage[restriction.appPackage]
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        MindfulAppIcon(
+                            iconBytes = app?.iconBytes,
+                            contentDescription = app?.name ?: restriction.appPackage,
+                            size = 28.dp,
+                        )
+                        Text(
+                            text = app?.name ?: restriction.appPackage,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        MindfulPillBadge(
+                            text = HardBlockPolicy.formatRemaining(restriction.hardBlockUntilMs),
+                            color = MindfulTokens.RoseRed,
+                        )
+                    }
+                }
+            }
         }
 
         MindfulCard {

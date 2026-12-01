@@ -218,7 +218,7 @@ private fun AppUsageRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 val isHardBlocked = restriction != null && HardBlockPolicy.isActive(restriction.hardBlockUntilMs)
-                if (restriction != null && (isHardBlocked || restriction.timerSec > 0 || restriction.launchLimit > 0 || restriction.periodDurationInMins > 0 || !restriction.canAccessInternet)) {
+                if (restriction != null && HardBlockPolicy.isAppGuarded(restriction)) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.horizontalScroll(rememberScrollState()),

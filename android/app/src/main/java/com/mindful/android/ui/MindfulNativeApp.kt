@@ -282,9 +282,7 @@ fun MindfulNativeApp(
                 onFinishOnboarding = settingsViewModel::markOnboardingDone,
             )
         } else {
-            val activeLimitsCount = dashboardState.restrictions.values.count {
-                it.timerSec > 0 || it.launchLimit > 0 || it.periodDurationInMins > 0 || !it.canAccessInternet
-            }
+            val activeLimitsCount = HardBlockPolicy.countGuardedApps(dashboardState.restrictions.values)
             val statusText: String
             val statusColor: Color
             when {

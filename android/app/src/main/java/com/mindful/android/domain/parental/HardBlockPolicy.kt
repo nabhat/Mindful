@@ -27,6 +27,20 @@ object HardBlockPolicy {
     fun isActive(untilMs: Long, nowMs: Long = System.currentTimeMillis()): Boolean =
         untilMs > nowMs
 
+    fun isAppGuarded(
+        restriction: AppRestrictionEntity,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Boolean = isActive(restriction.hardBlockUntilMs, nowMs) ||
+        restriction.timerSec > 0 ||
+        restriction.launchLimit > 0 ||
+        restriction.periodDurationInMins > 0 ||
+        !restriction.canAccessInternet
+
+    fun countGuardedApps(
+        restrictions: Collection<AppRestrictionEntity>,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Int = restrictions.count { isAppGuarded(it, nowMs) }
+
     fun computeUntilMs(days: Int, nowMs: Long = System.currentTimeMillis()): Long {
         if (days <= 0) return 0L
         return nowMs + days.toLong() * AppConstants.ONE_DAY_IN_MS

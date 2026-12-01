@@ -324,4 +324,31 @@ class HardBlockPolicyTest {
             ),
         )
     }
+
+    @Test
+    fun guardedAppsCount_includesActiveHardBlocksAlongsideTimersAndVpn() {
+        val restrictions = listOf(
+            AppRestrictionEntity(
+                appPackage = "com.instagram.android",
+                hardBlockUntilMs = baseNowMs + 3 * AppConstants.ONE_DAY_IN_MS,
+            ),
+            AppRestrictionEntity(
+                appPackage = "com.youtube",
+                timerSec = 1800,
+            ),
+            AppRestrictionEntity(
+                appPackage = "com.expired.hardblock",
+                hardBlockUntilMs = baseNowMs - 1_000L,
+            ),
+            AppRestrictionEntity(
+                appPackage = "com.unguarded.app",
+            ),
+        )
+
+        assertTrue(HardBlockPolicy.isAppGuarded(restrictions[0], baseNowMs))
+        assertTrue(HardBlockPolicy.isAppGuarded(restrictions[1], baseNowMs))
+        assertFalse(HardBlockPolicy.isAppGuarded(restrictions[2], baseNowMs))
+        assertFalse(HardBlockPolicy.isAppGuarded(restrictions[3], baseNowMs))
+        assertEquals(2, HardBlockPolicy.countGuardedApps(restrictions, baseNowMs))
+    }
 }
