@@ -1,5 +1,7 @@
 package com.mindful.android.ui
 
+import android.os.Build
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,7 +19,12 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -26,8 +33,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.mindful.android.MindfulCoreController
+import com.mindful.android.domain.navigation.DeepLinkDestination
+import com.mindful.android.enums.AppThemeMode
+import com.mindful.android.enums.DefaultHomeTab
 import com.mindful.android.ui.controls.ParentalControlsSection
 import com.mindful.android.ui.controls.ParentalControlsViewModel
 import com.mindful.android.ui.controls.RestrictionGroupsSection
@@ -40,6 +52,8 @@ import com.mindful.android.ui.focus.FocusViewModel
 import com.mindful.android.ui.routines.BedtimeViewModel
 import com.mindful.android.ui.routines.NotificationsViewModel
 import com.mindful.android.ui.routines.RoutinesTab
+import com.mindful.android.ui.settings.SettingsSection
+import com.mindful.android.ui.settings.SettingsViewModel
 import com.mindful.android.ui.wellbeing.WellbeingViewModel
 
 data class PermissionCheckItem(
@@ -66,11 +80,12 @@ fun MindfulNativeApp(
     notificationsViewModel: NotificationsViewModel,
     restrictionGroupsViewModel: RestrictionGroupsViewModel,
     parentalControlsViewModel: ParentalControlsViewModel,
+    settingsViewModel: SettingsViewModel,
+    deepLinkDestination: DeepLinkDestination?,
+    deepLinkNonce: Int,
     isSelfRestart: Boolean,
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) }
-    var appsSubTab by remember { mutableIntStateOf(0) }
-    var setupSubTab by remember { mutableIntStateOf(0) }
+    val context = LocalContext.current
     val dashboardState by dashboardViewModel.uiState.collectAsState()
     val focusState by focusViewModel.uiState.collectAsState()
     val wellbeingState by wellbeingViewModel.uiState.collectAsState()
@@ -78,8 +93,108 @@ fun MindfulNativeApp(
     val notificationsState by notificationsViewModel.uiState.collectAsState()
     val groupsState by restrictionGroupsViewModel.uiState.collectAsState()
     val parentalState by parentalControlsViewModel.uiState.collectAsState()
+    val settingsState by settingsViewModel.uiState.collectAsState()
 
-    MaterialTheme {
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var appsSubTab by remember { mutableIntStateOf(0) }
+    var routinesSubTab by remember { mutableIntStateOf(0) }
+    var setupSubTab by remember { mutableIntStateOf(0) }
+    var appliedInitialHomeTab by remember { mutableStateOf(false) }
+
+    LaunchedEffect(settingsState.isLoading, deepLinkDestination) {
+        if (!appliedInitialHomeTab && !settingsState.isLoading && deepLinkDestination == null) {
+            appliedInitialHomeTab = true
+            when (settingsState.settings.defaultHomeTab) {
+                DefaultHomeTab.DASHBOARD -> selectedTab = HomeNavTab.DASHBOARD.ordinal
+                DefaultHomeTab.STATISTICS -> {
+                    selectedTab = HomeNavTab.APPS.ordinal
+                    appsSubTab = 0
+                }
+
+                DefaultHomeTab.NOTIFICATIONS -> {
+                    selectedTab = HomeNavTab.ROUTINES.ordinal
+                    routinesSubTab = 2
+                }
+
+                DefaultHomeTab.BEDTIME -> {
+                    selectedTab = HomeNavTab.ROUTINES.ordinal
+                    routinesSubTab = 1
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(deepLinkDestination, deepLinkNonce) {
+        when (deepLinkDestination) {
+            DeepLinkDestination.Home -> selectedTab = HomeNavTab.DASHBOARD.ordinal
+            DeepLinkDestination.Apps -> {
+                selectedTab = HomeNavTab.APPS.ordinal
+                appsSubTab = 0
+            }
+
+            is DeepLinkDestination.AppDetails -> {
+                selectedTab = HomeNavTab.APPS.ordinal
+                appsSubTab = 0
+                dashboardViewModel.updateSearchQuery(deepLinkDestination.packageName)
+            }
+
+            DeepLinkDestination.Focus -> selectedTab = HomeNavTab.FOCUS.ordinal
+            DeepLinkDestination.Blocking -> {
+                selectedTab = HomeNavTab.ROUTINES.ordinal
+                routinesSubTab = 0
+            }
+
+            DeepLinkDestination.Bedtime -> {
+                selectedTab = HomeNavTab.ROUTINES.ordinal
+                routinesSubTab = 1
+            }
+
+            DeepLinkDestination.Notifications -> {
+                selectedTab = HomeNavTab.ROUTINES.ordinal
+                routinesSubTab = 2
+            }
+
+            DeepLinkDestination.RestrictionGroups -> {
+                selectedTab = HomeNavTab.APPS.ordinal
+                appsSubTab = 1
+            }
+
+            DeepLinkDestination.ParentalControls -> {
+                selectedTab = HomeNavTab.PERMISSIONS.ordinal
+                setupSubTab = 1
+            }
+
+            DeepLinkDestination.Settings -> {
+                selectedTab = HomeNavTab.PERMISSIONS.ordinal
+                setupSubTab = 2
+            }
+
+            null -> Unit
+        }
+    }
+
+    val isDark = when (settingsState.settings.themeMode) {
+        AppThemeMode.SYSTEM -> isSystemInDarkTheme()
+        AppThemeMode.LIGHT -> false
+        AppThemeMode.DARK -> true
+    }
+
+    val baseScheme = when {
+        settingsState.settings.useDynamicColors && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }
+
+        isDark -> darkColorScheme()
+        else -> lightColorScheme()
+    }
+
+    val colorScheme = if (isDark && settingsState.settings.useAmoledDark) {
+        baseScheme.copy(background = Color.Black, surface = Color.Black)
+    } else {
+        baseScheme
+    }
+
+    MaterialTheme(colorScheme = colorScheme) {
         Scaffold(
             bottomBar = {
                 NavigationBar {
@@ -104,8 +219,14 @@ fun MindfulNativeApp(
                         state = dashboardState,
                         isSelfRestart = isSelfRestart,
                         onRefresh = { dashboardViewModel.refresh() },
-                        onOpenAppsTab = { selectedTab = HomeNavTab.APPS.ordinal },
-                        onOpenPermissionsTab = { selectedTab = HomeNavTab.PERMISSIONS.ordinal },
+                        onOpenAppsTab = {
+                            selectedTab = HomeNavTab.APPS.ordinal
+                            appsSubTab = 0
+                        },
+                        onOpenPermissionsTab = {
+                            selectedTab = HomeNavTab.PERMISSIONS.ordinal
+                            setupSubTab = 0
+                        },
                     )
 
                     HomeNavTab.APPS -> Column(modifier = Modifier.fillMaxSize()) {
@@ -161,6 +282,8 @@ fun MindfulNativeApp(
                     )
 
                     HomeNavTab.ROUTINES -> RoutinesTab(
+                        selectedSection = routinesSubTab,
+                        onSelectSection = { routinesSubTab = it },
                         wellbeingState = wellbeingState,
                         bedtimeState = bedtimeState,
                         notificationsState = notificationsState,
@@ -206,11 +329,15 @@ fun MindfulNativeApp(
                                 onClick = { setupSubTab = 1 },
                                 label = { Text("Parental") },
                             )
+                            FilterChip(
+                                selected = setupSubTab == 2,
+                                onClick = { setupSubTab = 2 },
+                                label = { Text("Settings") },
+                            )
                         }
-                        if (setupSubTab == 0) {
-                            PermissionsTab(controller = controller)
-                        } else {
-                            ParentalControlsSection(
+                        when (setupSubTab) {
+                            0 -> PermissionsTab(controller = controller)
+                            1 -> ParentalControlsSection(
                                 state = parentalState,
                                 onToggleProtectedAccess = parentalControlsViewModel::toggleProtectedAccess,
                                 onToggleInvincibleMode = parentalControlsViewModel::toggleInvincibleMode,
@@ -225,6 +352,24 @@ fun MindfulNativeApp(
                                 onToggleIncludeBedtimeSchedule = parentalControlsViewModel::toggleIncludeBedtimeSchedule,
                                 onRequestAdmin = parentalControlsViewModel::requestAdmin,
                                 onDisableAdmin = parentalControlsViewModel::disableAdmin,
+                            )
+
+                            else -> SettingsSection(
+                                state = settingsState,
+                                installedApps = dashboardState.allApps,
+                                onSetThemeMode = settingsViewModel::setThemeMode,
+                                onToggleAmoledDark = settingsViewModel::toggleAmoledDark,
+                                onToggleDynamicColors = settingsViewModel::toggleDynamicColors,
+                                onSetDefaultHomeTab = settingsViewModel::setDefaultHomeTab,
+                                onSetUsageHistoryWeeks = settingsViewModel::setUsageHistoryWeeks,
+                                onToggleExcludedApp = { pkg ->
+                                    settingsViewModel.toggleExcludedApp(pkg)
+                                    dashboardViewModel.refresh()
+                                },
+                                onTriggerEmergencyPause = settingsViewModel::triggerEmergencyPause,
+                                onRefreshCrashLogs = { settingsViewModel.refresh() },
+                                onClearCrashLogs = settingsViewModel::clearCrashLogs,
+                                onLaunchUrl = controller::launchUrl,
                             )
                         }
                     }

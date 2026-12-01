@@ -17,6 +17,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.mindful.android.data.local.MindfulDatabase
 import com.mindful.android.data.repository.AppRestrictionsRepository
 import com.mindful.android.data.repository.BedtimeRepository
@@ -24,13 +28,18 @@ import com.mindful.android.data.repository.ControllerBedtimeServiceTarget
 import com.mindful.android.data.repository.ControllerFocusServiceTarget
 import com.mindful.android.data.repository.ControllerGroupsServiceSyncTarget
 import com.mindful.android.data.repository.ControllerNotificationServiceTarget
+import com.mindful.android.data.repository.ControllerSettingsServiceTarget
 import com.mindful.android.data.repository.ControllerWellbeingServiceTarget
 import com.mindful.android.data.repository.FocusRepository
 import com.mindful.android.data.repository.MindfulControllerSyncTarget
 import com.mindful.android.data.repository.NotificationsRepository
 import com.mindful.android.data.repository.ParentalControlsRepository
 import com.mindful.android.data.repository.RestrictionGroupsRepository
+import com.mindful.android.data.repository.SettingsRepository
+import com.mindful.android.data.repository.SharedPrefsCrashLogStore
 import com.mindful.android.data.repository.WellbeingRepository
+import com.mindful.android.domain.navigation.DeepLinkDestination
+import com.mindful.android.domain.navigation.MindfulDeepLinkParser
 import com.mindful.android.helpers.AlarmTasksSchedulingHelper.scheduleMidnightResetTask
 import com.mindful.android.helpers.device.NotificationHelper
 import com.mindful.android.helpers.storage.SharedPrefsHelper
@@ -42,6 +51,7 @@ import com.mindful.android.ui.dashboard.DashboardViewModel
 import com.mindful.android.ui.focus.FocusViewModel
 import com.mindful.android.ui.routines.BedtimeViewModel
 import com.mindful.android.ui.routines.NotificationsViewModel
+import com.mindful.android.ui.settings.SettingsViewModel
 import com.mindful.android.ui.wellbeing.WellbeingViewModel
 
 class MainActivity : AppCompatActivity() {
@@ -53,7 +63,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var notificationsViewModel: NotificationsViewModel
     private lateinit var restrictionGroupsViewModel: RestrictionGroupsViewModel
     private lateinit var parentalControlsViewModel: ParentalControlsViewModel
+    private lateinit var settingsViewModel: SettingsViewModel
     private lateinit var vpnPermissionLauncher: ActivityResultLauncher<Intent>
+
+    private var deepLinkDestination by mutableStateOf<DeepLinkDestination?>(null)
+    private var deepLinkNonce by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Store uncaught exceptions, then delegate to the system handler so crashes aren't silently frozen
@@ -127,11 +141,24 @@ class MainActivity : AppCompatActivity() {
             requestAdminPermissionAction = { coreController.getAndAskAdminPermission(true) },
             disableAdminAction = { coreController.disableDeviceAdmin() },
         )
+        settingsViewModel = SettingsViewModel(
+            repository = SettingsRepository(
+                uniqueConfigDao = database.uniqueConfigDao(),
+                crashLogDao = database.crashLogDao(),
+                pendingCrashLogStore = SharedPrefsCrashLogStore(this),
+                settingsSyncTarget = ControllerSettingsServiceTarget(coreController),
+            ),
+            appVersionProvider = {
+                coreController.getDeviceInfo()["mindfulVersion"]?.toString() ?: "1.2.0"
+            },
+        )
 
         // Schedule midnight 12 task if already not scheduled
         scheduleMidnightResetTask(this, true)
 
         super.onCreate(savedInstanceState)
+
+        handleDeepLinkIntent(intent)
 
         val isSelfRestart =
             intent.getBooleanExtra(AppConstants.INTENT_EXTRA_IS_SELF_RESTART, false)
@@ -146,12 +173,28 @@ class MainActivity : AppCompatActivity() {
                 notificationsViewModel = notificationsViewModel,
                 restrictionGroupsViewModel = restrictionGroupsViewModel,
                 parentalControlsViewModel = parentalControlsViewModel,
+                settingsViewModel = settingsViewModel,
+                deepLinkDestination = deepLinkDestination,
+                deepLinkNonce = deepLinkNonce,
                 isSelfRestart = isSelfRestart,
             )
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleDeepLinkIntent(intent)
+    }
+
+    private fun handleDeepLinkIntent(intent: Intent?) {
+        val parsed = MindfulDeepLinkParser.parse(intent?.dataString) ?: return
+        deepLinkDestination = parsed
+        deepLinkNonce++
+    }
+
     override fun onDestroy() {
+        settingsViewModel.dispose()
         parentalControlsViewModel.dispose()
         restrictionGroupsViewModel.dispose()
         notificationsViewModel.dispose()

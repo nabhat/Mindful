@@ -26,6 +26,8 @@ import com.mindful.android.ui.wellbeing.WellbeingUiState
 
 @Composable
 fun RoutinesTab(
+    selectedSection: Int,
+    onSelectSection: (Int) -> Unit,
     wellbeingState: WellbeingUiState,
     bedtimeState: BedtimeUiState,
     notificationsState: NotificationsUiState,
@@ -53,8 +55,6 @@ fun RoutinesTab(
     onOpenNotification: (NotificationEntity) -> Unit,
     onRefreshNotifications: () -> Unit,
 ) {
-    var selectedSection by remember { mutableIntStateOf(0) }
-
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
@@ -65,17 +65,17 @@ fun RoutinesTab(
         ) {
             FilterChip(
                 selected = selectedSection == 0,
-                onClick = { selectedSection = 0 },
+                onClick = { onSelectSection(0) },
                 label = { Text("Blocking") },
             )
             FilterChip(
                 selected = selectedSection == 1,
-                onClick = { selectedSection = 1 },
+                onClick = { onSelectSection(1) },
                 label = { Text("Bedtime") },
             )
             FilterChip(
                 selected = selectedSection == 2,
-                onClick = { selectedSection = 2 },
+                onClick = { onSelectSection(2) },
                 label = { Text("Notifications") },
             )
         }
