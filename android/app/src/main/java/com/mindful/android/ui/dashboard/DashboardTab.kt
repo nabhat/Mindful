@@ -7,10 +7,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DataUsage
+import androidx.compose.material.icons.rounded.PlayCircleOutline
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -19,6 +23,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.mindful.android.ui.theme.MindfulCard
+import com.mindful.android.ui.theme.MindfulSectionHeader
+import com.mindful.android.ui.theme.MindfulStatTile
+import com.mindful.android.ui.theme.MindfulTokens
 import com.mindful.android.utils.DateTimeUtils
 import com.mindful.android.utils.Utils
 
@@ -41,30 +49,11 @@ fun DashboardTab(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Mindful Dashboard",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = if (isSelfRestart) {
-                        "Restarted cleanly • Native Android"
-                    } else {
-                        "Today's digital wellbeing summary"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            OutlinedButton(onClick = onRefresh, enabled = !state.isLoading) {
-                Text("Refresh")
-            }
-        }
+        MindfulSectionHeader(
+            title = if (isSelfRestart) "System Recovered" else "Today's Telemetry",
+            badge = if (state.isLoading) "SYNCING" else "LIVE",
+            badgeColor = if (state.isLoading) MindfulTokens.AmberYellow else MindfulTokens.EmeraldGreen,
+        )
 
         if (state.isLoading) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -74,17 +63,21 @@ fun DashboardTab(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            GlanceMetricCard(
+            MindfulStatTile(
                 modifier = Modifier.weight(1f),
-                title = "Screen Time",
+                label = "Screen Time",
                 value = DateTimeUtils.secondsToTimeStr(state.totalUsage.screenTimeSec),
                 subtitle = "${state.usagesByPackage.size} active apps",
+                accent = MaterialTheme.colorScheme.primary,
+                icon = Icons.Rounded.Schedule,
             )
-            GlanceMetricCard(
+            MindfulStatTile(
                 modifier = Modifier.weight(1f),
-                title = "Data Used",
+                label = "Data Used",
                 value = Utils.formatDataMBs(state.totalUsage.totalDataKb / 1024),
-                subtitle = "Mobile ${Utils.formatDataMBs(state.totalUsage.mobileDataKb / 1024)} • Wi-Fi ${Utils.formatDataMBs(state.totalUsage.wifiDataKb / 1024)}",
+                subtitle = "M ${Utils.formatDataMBs(state.totalUsage.mobileDataKb / 1024)} • W ${Utils.formatDataMBs(state.totalUsage.wifiDataKb / 1024)}",
+                accent = MaterialTheme.colorScheme.onSurface,
+                icon = Icons.Rounded.DataUsage,
             )
         }
 
@@ -92,80 +85,62 @@ fun DashboardTab(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            GlanceMetricCard(
+            MindfulStatTile(
                 modifier = Modifier.weight(1f),
-                title = "Shorts Watched",
+                label = "Shorts Watched",
                 value = DateTimeUtils.secondsToTimeStr((state.shortsScreenTimeMs / 1000L).toInt()),
-                subtitle = "Short-form video time",
+                subtitle = "Short-form video feed",
+                accent = MindfulTokens.AmberYellow,
+                icon = Icons.Rounded.PlayCircleOutline,
             )
-            GlanceMetricCard(
+            MindfulStatTile(
                 modifier = Modifier.weight(1f),
-                title = "Active Limits",
+                label = "Active Guards",
                 value = activeLimitCount.toString(),
-                subtitle = "Timers, launches & VPN blocks",
+                subtitle = "Timers, launches & VPN",
+                accent = MindfulTokens.EmeraldGreen,
+                icon = Icons.Rounded.Shield,
             )
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text("Quick Actions", style = MaterialTheme.typography.titleMedium)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Button(
-                        onClick = onOpenAppsTab,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text("Manage App Limits")
-                    }
-                    OutlinedButton(
-                        onClick = onOpenPermissionsTab,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text("Permissions")
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun GlanceMetricCard(
-    title: String,
-    value: String,
-    subtitle: String,
-    modifier: Modifier = Modifier,
-) {
-    Card(
-        modifier = modifier,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
+        MindfulCard {
             Text(
-                text = title,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = "Command Center",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = subtitle,
+                text = "Configure app timers, strict launch caps, or verify background guardian services.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(
+                    onClick = onOpenAppsTab,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("App Limits", fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(
+                    onClick = onOpenPermissionsTab,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("Guardians")
+                }
+            }
+            OutlinedButton(
+                onClick = onRefresh,
+                enabled = !state.isLoading,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(if (state.isLoading) "Refreshing..." else "Refresh Usage Telemetry")
+            }
         }
     }
 }

@@ -9,9 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -28,6 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mindful.android.ui.PermissionCheckItem
+import com.mindful.android.ui.theme.MindfulCard
+import com.mindful.android.ui.theme.MindfulPillBadge
+import com.mindful.android.ui.theme.MindfulTokens
 
 private data class OnboardingIntroPage(
     val title: String,
@@ -61,7 +64,10 @@ fun OnboardingScreen(
     var stepIndex by remember { mutableIntStateOf(0) }
     var refreshTick by remember { mutableIntStateOf(0) }
 
-    Surface(modifier = Modifier.fillMaxSize()) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -74,9 +80,8 @@ fun OnboardingScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
+                    MindfulPillBadge(
                         text = "Step ${stepIndex + 1} of $totalSteps",
-                        style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                     )
                     TextButton(onClick = onFinishOnboarding) {
@@ -99,17 +104,19 @@ fun OnboardingScreen(
             ) {
                 if (stepIndex < INTRO_PAGES.size) {
                     val page = INTRO_PAGES[stepIndex]
-                    Spacer(modifier = Modifier.height(24.dp))
-                    Text(
-                        text = page.title,
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = page.description,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    MindfulCard {
+                        Text(
+                            text = page.title,
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = page.description,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 } else {
                     // Reads refreshTick so permission statuses re-evaluate after Grant/Refresh
                     val tick = refreshTick
@@ -123,7 +130,10 @@ fun OnboardingScreen(
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                         )
-                        OutlinedButton(onClick = { refreshTick++ }) {
+                        OutlinedButton(
+                            onClick = { refreshTick++ },
+                            shape = RoundedCornerShape(10.dp),
+                        ) {
                             Text("Refresh")
                         }
                     }
@@ -135,24 +145,20 @@ fun OnboardingScreen(
 
                     permissions.take(5).forEach { item ->
                         val granted = item.isGranted()
-                        Card(modifier = Modifier.fillMaxWidth()) {
+                        MindfulCard {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
                                     Text(item.title, style = MaterialTheme.typography.titleSmall)
-                                    Text(
-                                        text = if (granted) "Granted" else "Recommended",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (granted) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
+                                    MindfulPillBadge(
+                                        text = if (granted) "GRANTED" else "RECOMMENDED",
+                                        color = if (granted) MindfulTokens.EmeraldGreen else MaterialTheme.colorScheme.primary,
                                     )
                                 }
                                 if (!granted) {
@@ -161,6 +167,7 @@ fun OnboardingScreen(
                                             item.request()
                                             refreshTick++
                                         },
+                                        shape = RoundedCornerShape(10.dp),
                                     ) {
                                         Text("Grant")
                                     }
@@ -178,6 +185,7 @@ fun OnboardingScreen(
                 if (stepIndex > 0) {
                     OutlinedButton(
                         onClick = { stepIndex-- },
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f),
                     ) {
                         Text("Back")
@@ -191,9 +199,13 @@ fun OnboardingScreen(
                             onFinishOnboarding()
                         }
                     },
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(if (stepIndex < totalSteps - 1) "Next" else "Finish Setup")
+                    Text(
+                        text = if (stepIndex < totalSteps - 1) "Next" else "Finish Setup",
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
             }
         }

@@ -1,6 +1,8 @@
 package com.mindful.android.ui
 
+import android.app.Activity
 import android.os.Build
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,24 +13,38 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.NightlightRound
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import com.mindful.android.ui.settings.MindfulThemePalette
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -38,9 +54,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import com.mindful.android.ui.settings.MindfulThemePalette
+import com.mindful.android.ui.theme.MindfulCard
+import com.mindful.android.ui.theme.MindfulCircleIconButton
+import com.mindful.android.ui.theme.MindfulPillBadge
+import com.mindful.android.ui.theme.MindfulSectionHeader
+import com.mindful.android.ui.theme.MindfulSegmentedTabs
+import com.mindful.android.ui.theme.MindfulTokens
 import com.mindful.android.MindfulCoreController
 import com.mindful.android.domain.navigation.DeepLinkDestination
 import com.mindful.android.enums.AppThemeMode
@@ -69,12 +98,15 @@ data class PermissionCheckItem(
     val request: () -> Unit,
 )
 
-private enum class HomeNavTab(val label: String) {
-    DASHBOARD("Home"),
-    APPS("Apps"),
-    FOCUS("Focus"),
-    ROUTINES("Routines"),
-    PERMISSIONS("Setup"),
+private enum class HomeNavTab(
+    val label: String,
+    val icon: ImageVector,
+) {
+    DASHBOARD("Home", Icons.Rounded.Home),
+    APPS("Apps", Icons.Rounded.Apps),
+    FOCUS("Focus", Icons.Rounded.Bolt),
+    ROUTINES("Routines", Icons.Rounded.NightlightRound),
+    PERMISSIONS("Setup", Icons.Rounded.Tune),
 }
 
 @Composable
@@ -211,6 +243,21 @@ fun MindfulNativeApp(
         baseScheme
     }
 
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window
+            if (window != null) {
+                window.statusBarColor = colorScheme.background.toArgb()
+                window.navigationBarColor = colorScheme.surface.toArgb()
+                WindowCompat.getInsetsController(window, view).apply {
+                    isAppearanceLightStatusBars = !isDark
+                    isAppearanceLightNavigationBars = !isDark
+                }
+            }
+        }
+    }
+
     MaterialTheme(colorScheme = colorScheme) {
         if (authGateState.isProtected && !authGateState.isUnlocked) {
             ProtectedAccessLockScreen(
@@ -218,7 +265,7 @@ fun MindfulNativeApp(
                 onUnlock = onRequestUnlock,
             )
         } else if (settingsState.isLoading) {
-            Surface(modifier = Modifier.fillMaxSize()) {
+            Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
@@ -232,16 +279,103 @@ fun MindfulNativeApp(
                 onFinishOnboarding = settingsViewModel::markOnboardingDone,
             )
         } else {
+            val activeLimitsCount = dashboardState.restrictions.values.count {
+                it.timerSec > 0 || it.launchLimit > 0 || it.periodDurationInMins > 0 || !it.canAccessInternet
+            }
+            val statusText: String
+            val statusColor: Color
+            when {
+                focusState.activeSession != null -> {
+                    statusText = "FOCUS ON"
+                    statusColor = MindfulTokens.EmeraldGreen
+                }
+                parentalState.controls.protectedAccess -> {
+                    statusText = "PROTECTED"
+                    statusColor = MaterialTheme.colorScheme.primary
+                }
+                activeLimitsCount > 0 -> {
+                    statusText = "$activeLimitsCount ACTIVE"
+                    statusColor = MindfulTokens.EmeraldGreen
+                }
+                else -> {
+                    statusText = "STANDBY"
+                    statusColor = MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            }
+
             Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
+                topBar = {
+                    Surface(color = MaterialTheme.colorScheme.background) {
+                        Column {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "Mindful",
+                                    fontSize = 21.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    letterSpacing = 0.2.sp,
+                                )
+                                Spacer(modifier = Modifier.size(8.dp))
+                                MindfulPillBadge(text = statusText, color = statusColor)
+                                Spacer(modifier = Modifier.weight(1f))
+                                MindfulCircleIconButton(
+                                    icon = Icons.Rounded.Refresh,
+                                    contentDescription = "Refresh dashboard",
+                                    onClick = { dashboardViewModel.refresh() },
+                                )
+                                Spacer(modifier = Modifier.size(6.dp))
+                                MindfulCircleIconButton(
+                                    icon = Icons.Rounded.Settings,
+                                    contentDescription = "Settings",
+                                    onClick = {
+                                        selectedTab = HomeNavTab.PERMISSIONS.ordinal
+                                        setupSubTab = 2
+                                    },
+                                )
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        }
+                    }
+                },
                 bottomBar = {
-                    NavigationBar {
-                        HomeNavTab.entries.forEachIndexed { index, tab ->
-                            NavigationBarItem(
-                                selected = selectedTab == index,
-                                onClick = { selectedTab = index },
-                                icon = { Text(tab.label.take(1)) },
-                                label = { Text(tab.label) },
-                            )
+                    Column {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            tonalElevation = 0.dp,
+                        ) {
+                            HomeNavTab.entries.forEachIndexed { index, tab ->
+                                val selected = selectedTab == index
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { selectedTab = index },
+                                    icon = {
+                                        Icon(
+                                            imageVector = tab.icon,
+                                            contentDescription = tab.label,
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = tab.label,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        )
+                                    },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                        indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    ),
+                                )
+                            }
                         }
                     }
                 },
@@ -267,23 +401,11 @@ fun MindfulNativeApp(
                     )
 
                     HomeNavTab.APPS -> Column(modifier = Modifier.fillMaxSize()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            FilterChip(
-                                selected = appsSubTab == 0,
-                                onClick = { appsSubTab = 0 },
-                                label = { Text("Single Apps") },
-                            )
-                            FilterChip(
-                                selected = appsSubTab == 1,
-                                onClick = { appsSubTab = 1 },
-                                label = { Text("Groups (${groupsState.groups.size})") },
-                            )
-                        }
+                        MindfulSegmentedTabs(
+                            labels = listOf("Single Apps", "Groups (${groupsState.groups.size})"),
+                            selectedIndex = appsSubTab,
+                            onSelect = { appsSubTab = it },
+                        )
                         if (appsSubTab == 0) {
                             AppsUsageTab(
                                 state = dashboardState,
@@ -355,28 +477,11 @@ fun MindfulNativeApp(
                     )
 
                     HomeNavTab.PERMISSIONS -> Column(modifier = Modifier.fillMaxSize()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            FilterChip(
-                                selected = setupSubTab == 0,
-                                onClick = { setupSubTab = 0 },
-                                label = { Text("Permissions") },
-                            )
-                            FilterChip(
-                                selected = setupSubTab == 1,
-                                onClick = { setupSubTab = 1 },
-                                label = { Text("Parental") },
-                            )
-                            FilterChip(
-                                selected = setupSubTab == 2,
-                                onClick = { setupSubTab = 2 },
-                                label = { Text("Settings") },
-                            )
-                        }
+                        MindfulSegmentedTabs(
+                            labels = listOf("Permissions", "Parental", "Settings"),
+                            selectedIndex = setupSubTab,
+                            onSelect = { setupSubTab = it },
+                        )
                         when (setupSubTab) {
                             0 -> PermissionsTab(controller = controller)
                             1 -> ParentalControlsSection(
@@ -469,24 +574,51 @@ private fun ProtectedAccessLockScreen(
     errorMessage: String?,
     onUnlock: () -> Unit,
 ) {
-    Surface(modifier = Modifier.fillMaxSize()) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp),
+                .padding(32.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            Surface(
+                modifier = Modifier.size(88.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.Shield,
+                        contentDescription = "Protected Access",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(42.dp),
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(22.dp))
+            MindfulPillBadge(
+                text = "PROTECTED ACCESS",
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = "Mindful Locked",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Verify your identity to access settings and controls.",
+                text = "Verify your identity to access restriction schedules, telemetry, and parental controls.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
             )
             errorMessage?.let { error ->
                 Spacer(modifier = Modifier.height(12.dp))
@@ -494,11 +626,24 @@ private fun ProtectedAccessLockScreen(
                     text = error,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
                 )
             }
-            Spacer(modifier = Modifier.height(20.dp))
-            Button(onClick = onUnlock) {
-                Text("Unlock")
+            Spacer(modifier = Modifier.height(28.dp))
+            Button(
+                onClick = onUnlock,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Lock,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.size(8.dp))
+                Text("Unlock Mindful", fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -569,13 +714,14 @@ private fun PermissionsTab(controller: MindfulCoreController) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = "Permissions & System Services",
-            style = MaterialTheme.typography.headlineSmall,
+        MindfulSectionHeader(
+            title = "Permissions & System Services",
+            badge = "${permissions.count { it.isGranted() }}/${permissions.size} ACTIVE",
+            badgeColor = MindfulTokens.EmeraldGreen,
         )
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { refreshTick++ }) {
+            Button(onClick = { refreshTick++ }, shape = RoundedCornerShape(10.dp)) {
                 Text("Refresh Status")
             }
             OutlinedButton(
@@ -588,30 +734,40 @@ private fun PermissionsTab(controller: MindfulCoreController) {
                         }
                     }
                 },
+                shape = RoundedCornerShape(10.dp),
             ) {
                 Text("Add Quick Tile")
             }
         }
 
         quickTileMessage?.let { msg ->
-            Text(text = msg, style = MaterialTheme.typography.bodySmall)
+            Text(
+                text = msg,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
         }
 
         permissions.forEach { item ->
             val granted = item.isGranted()
-            Card(modifier = Modifier.fillMaxWidth()) {
+            MindfulCard {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(item.title, style = MaterialTheme.typography.titleMedium)
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         Text(
-                            text = if (granted) "Granted" else "Not granted",
-                            style = MaterialTheme.typography.bodySmall,
+                            text = item.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        MindfulPillBadge(
+                            text = if (granted) "GRANTED" else "REQUIRED",
+                            color = if (granted) MindfulTokens.EmeraldGreen else MindfulTokens.AmberYellow,
                         )
                     }
                     if (!granted) {
@@ -620,6 +776,7 @@ private fun PermissionsTab(controller: MindfulCoreController) {
                                 item.request()
                                 refreshTick++
                             },
+                            shape = RoundedCornerShape(10.dp),
                         ) {
                             Text("Grant")
                         }

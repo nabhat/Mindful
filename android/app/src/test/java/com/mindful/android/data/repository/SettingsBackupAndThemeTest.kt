@@ -173,16 +173,17 @@ class SettingsBackupAndThemeTest {
         assertEquals("Video", targetGroupDao.fetchAll().single().groupName)
 
         targetRepo.resetAllData()
-        assertEquals("Indigo", targetRepo.loadSettings().accentColor)
+        assertEquals("Sky", targetRepo.loadSettings().accentColor)
         assertEquals("en", targetRepo.loadSettings().localeCode)
         assertTrue(targetRepo.loadExcludedApps().isEmpty())
     }
 
     @Test
-    fun themePalette_exposesDistinctSeedColorsWithIndigoDefault() {
+    fun themePalette_exposesDistinctSeedColorsWithSkyDefault() {
+        assertEquals(0xFF38BDF8L, MindfulThemePalette.seedColorArgb("Sky"))
         assertEquals(0xFF3F51B5L, MindfulThemePalette.seedColorArgb("Indigo"))
         assertEquals(0xFF009688L, MindfulThemePalette.seedColorArgb("Teal"))
-        assertEquals(0xFF3F51B5L, MindfulThemePalette.seedColorArgb("UnknownColor"))
+        assertEquals(0xFF38BDF8L, MindfulThemePalette.seedColorArgb("UnknownColor"))
         assertFalse(MindfulThemePalette.presets.isEmpty())
     }
 }

@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +34,11 @@ import com.mindful.android.enums.SessionState
 import com.mindful.android.enums.SessionType
 import com.mindful.android.models.AppInfoItem
 import com.mindful.android.ui.routines.AppChecklistDialog
+import com.mindful.android.ui.theme.MindfulCard
+import com.mindful.android.ui.theme.MindfulPillBadge
+import com.mindful.android.ui.theme.MindfulSectionHeader
+import com.mindful.android.ui.theme.MindfulStatTile
+import com.mindful.android.ui.theme.MindfulTokens
 import com.mindful.android.utils.DateTimeUtils
 import kotlin.math.max
 
@@ -57,27 +64,31 @@ fun FocusTab(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = "Focus Mode",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
+        MindfulSectionHeader(
+            title = "Focus Arena",
+            badge = if (state.activeSession != null) "ACTIVE" else "READY",
+            badgeColor = if (state.activeSession != null) MindfulTokens.EmeraldGreen else MaterialTheme.colorScheme.primary,
         )
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            FocusStatCard(
+            MindfulStatTile(
                 modifier = Modifier.weight(1f),
-                title = "Current Streak",
+                label = "Streak",
                 value = "${state.focusMode.currentStreak}d",
                 subtitle = "Best ${state.focusMode.longestStreak}d",
+                accent = MindfulTokens.AmberYellow,
+                icon = Icons.Rounded.LocalFireDepartment,
             )
-            FocusStatCard(
+            MindfulStatTile(
                 modifier = Modifier.weight(1f),
-                title = "Total Focus",
+                label = "Total Focus",
                 value = DateTimeUtils.minutesToTimeStr(state.lifetimeDurationSec / 60),
                 subtitle = "${state.successfulCount} done • ${state.failedCount} failed",
+                accent = MaterialTheme.colorScheme.primary,
+                icon = Icons.Rounded.Timer,
             )
         }
 
@@ -95,75 +106,76 @@ fun FocusTab(
                 0f
             }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                ),
+            MindfulCard(
+                borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Active: ${active.type.displayLabel()}",
+                        text = active.type.displayLabel(),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
-                    Text(
-                        text = DateTimeUtils.secondsToTimeStr(displaySec),
-                        style = MaterialTheme.typography.displaySmall,
-                        fontWeight = FontWeight.Bold,
+                    MindfulPillBadge(
+                        text = "RUNNING",
+                        color = MindfulTokens.EmeraldGreen,
                     )
-                    if (isFinite) {
-                        LinearProgressIndicator(
-                            progress = { progress },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                }
+                Text(
+                    text = DateTimeUtils.secondsToTimeStr(displaySec),
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                if (isFinite) {
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                OutlinedTextField(
+                    value = active.reflection,
+                    onValueChange = onUpdateReflection,
+                    label = { Text("Session reflection") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (!isFinite) {
+                        Button(
+                            onClick = { onFinishOrGiveUpSession(true) },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Complete")
+                        }
                     }
-
-                    OutlinedTextField(
-                        value = active.reflection,
-                        onValueChange = onUpdateReflection,
-                        label = { Text("Session reflection") },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        if (!isFinite) {
-                            Button(
-                                onClick = { onFinishOrGiveUpSession(true) },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text("Complete")
-                            }
+                    if (!state.profile.enforceSession || !isFinite) {
+                        OutlinedButton(
+                            onClick = { onFinishOrGiveUpSession(false) },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Give Up")
                         }
-                        if (!state.profile.enforceSession || !isFinite) {
-                            OutlinedButton(
-                                onClick = { onFinishOrGiveUpSession(false) },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text("Give Up")
-                            }
-                        } else {
-                            Text(
-                                text = "Enforced session active until timer ends.",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
+                    } else {
+                        Text(
+                            text = "Enforced session active until timer ends.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 }
             }
         } else {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text("Session Type", style = MaterialTheme.typography.titleSmall)
+            MindfulCard {
+                Text("Session Type", style = MaterialTheme.typography.titleSmall)
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -241,7 +253,6 @@ fun FocusTab(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                }
             }
         }
 
@@ -259,45 +270,40 @@ fun FocusTab(
             )
         } else {
             state.recentSessions.take(20).forEach { session ->
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                MindfulCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = session.type.displayLabel(),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Medium,
-                            )
-                            Text(
-                                text = when (session.state) {
-                                    SessionState.ACTIVE -> "Active"
-                                    SessionState.SUCCESSFUL -> "Completed"
-                                    SessionState.FAILED -> "Gave up"
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (session.state == SessionState.SUCCESSFUL) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                            )
-                        }
                         Text(
-                            text = DateTimeUtils.secondsToTimeStr(session.durationSecs),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = session.type.displayLabel(),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
                         )
-                        if (session.reflection.isNotBlank()) {
-                            Text(
-                                text = session.reflection,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
+                        MindfulPillBadge(
+                            text = when (session.state) {
+                                SessionState.ACTIVE -> "ACTIVE"
+                                SessionState.SUCCESSFUL -> "COMPLETED"
+                                SessionState.FAILED -> "GAVE UP"
+                            },
+                            color = when (session.state) {
+                                SessionState.ACTIVE -> MindfulTokens.EmeraldGreen
+                                SessionState.SUCCESSFUL -> MaterialTheme.colorScheme.primary
+                                SessionState.FAILED -> MindfulTokens.RoseRed
+                            },
+                        )
+                    }
+                    Text(
+                        text = DateTimeUtils.secondsToTimeStr(session.durationSecs),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (session.reflection.isNotBlank()) {
+                        Text(
+                            text = session.reflection,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 }
             }
@@ -312,42 +318,6 @@ fun FocusTab(
             onToggleApp = onToggleDistractingApp,
             onDismiss = { showAppPicker = false },
         )
-    }
-}
-
-@Composable
-private fun FocusStatCard(
-    title: String,
-    value: String,
-    subtitle: String,
-    modifier: Modifier = Modifier,
-) {
-    Card(
-        modifier = modifier,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
     }
 }
 

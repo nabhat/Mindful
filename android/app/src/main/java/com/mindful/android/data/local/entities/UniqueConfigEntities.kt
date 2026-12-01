@@ -16,7 +16,7 @@ data class MindfulSettingsEntity(
     @PrimaryKey
     val id: Int = 0,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
-    val accentColor: String = "Indigo",
+    val accentColor: String = "Sky",
     val username: String = "Achiever",
     val localeCode: String = "en",
     val useAmoledDark: Boolean = false,

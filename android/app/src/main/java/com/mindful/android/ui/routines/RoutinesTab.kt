@@ -1,27 +1,15 @@
 package com.mindful.android.ui.routines
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.mindful.android.data.local.entities.NotificationEntity
 import com.mindful.android.data.local.entities.ParentalControlsEntity
 import com.mindful.android.enums.PlatformFeatures
 import com.mindful.android.enums.RecapType
 import com.mindful.android.models.AppInfoItem
+import com.mindful.android.ui.theme.MindfulSegmentedTabs
 import com.mindful.android.ui.wellbeing.WellbeingTab
 import com.mindful.android.ui.wellbeing.WellbeingUiState
 
@@ -58,29 +46,11 @@ fun RoutinesTab(
     onRefreshNotifications: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FilterChip(
-                selected = selectedSection == 0,
-                onClick = { onSelectSection(0) },
-                label = { Text("Blocking") },
-            )
-            FilterChip(
-                selected = selectedSection == 1,
-                onClick = { onSelectSection(1) },
-                label = { Text("Bedtime") },
-            )
-            FilterChip(
-                selected = selectedSection == 2,
-                onClick = { onSelectSection(2) },
-                label = { Text("Notifications") },
-            )
-        }
+        MindfulSegmentedTabs(
+            labels = listOf("Blocking", "Bedtime", "Notifications"),
+            selectedIndex = selectedSection,
+            onSelect = onSelectSection,
+        )
 
         when (selectedSection) {
             0 -> WellbeingTab(
