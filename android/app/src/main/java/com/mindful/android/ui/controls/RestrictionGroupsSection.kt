@@ -30,7 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.mindful.android.data.local.entities.ParentalControlsEntity
 import com.mindful.android.data.local.entities.RestrictionGroupEntity
+import com.mindful.android.domain.parental.InvincibleLockPolicy
 import com.mindful.android.models.AppInfoItem
 import com.mindful.android.ui.routines.AppChecklistDialog
 import com.mindful.android.ui.routines.formatMinutesOfDay
@@ -41,6 +43,7 @@ import kotlin.math.roundToInt
 fun RestrictionGroupsSection(
     state: RestrictionGroupsUiState,
     installedApps: List<AppInfoItem>,
+    parentalControls: ParentalControlsEntity = ParentalControlsEntity(),
     onCreateGroup: (
         groupName: String,
         timerSec: Int,
@@ -99,11 +102,16 @@ fun RestrictionGroupsSection(
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Medium,
                             )
+                            val isDeleteLocked = InvincibleLockPolicy.isGroupTimerLocked(group, parentalControls) ||
+                                InvincibleLockPolicy.isGroupActivePeriodLocked(group, parentalControls)
                             Row {
                                 TextButton(onClick = { editingGroup = group }) {
                                     Text("Edit")
                                 }
-                                TextButton(onClick = { onDeleteGroup(group.id) }) {
+                                TextButton(
+                                    onClick = { onDeleteGroup(group.id) },
+                                    enabled = !isDeleteLocked,
+                                ) {
                                     Text("Delete")
                                 }
                             }
@@ -137,6 +145,8 @@ fun RestrictionGroupsSection(
         GroupEditorDialog(
             initial = RestrictionGroupEntity(),
             installedApps = installedApps,
+            isTimerLocked = false,
+            isActivePeriodLocked = false,
             onDismiss = { isCreating = false },
             onSave = { draft ->
                 onCreateGroup(
@@ -155,6 +165,8 @@ fun RestrictionGroupsSection(
         GroupEditorDialog(
             initial = current,
             installedApps = installedApps,
+            isTimerLocked = InvincibleLockPolicy.isGroupTimerLocked(current, parentalControls),
+            isActivePeriodLocked = InvincibleLockPolicy.isGroupActivePeriodLocked(current, parentalControls),
             onDismiss = { editingGroup = null },
             onSave = { updated ->
                 onUpdateGroup(updated)
@@ -168,6 +180,8 @@ fun RestrictionGroupsSection(
 private fun GroupEditorDialog(
     initial: RestrictionGroupEntity,
     installedApps: List<AppInfoItem>,
+    isTimerLocked: Boolean,
+    isActivePeriodLocked: Boolean,
     onDismiss: () -> Unit,
     onSave: (RestrictionGroupEntity) -> Unit,
 ) {
@@ -184,6 +198,13 @@ private fun GroupEditorDialog(
         title = { Text(if (initial.id == 0) "Create Group" else "Edit Group") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (isTimerLocked || isActivePeriodLocked) {
+                    Text(
+                        text = "Locked by Invincible Mode",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -202,7 +223,8 @@ private fun GroupEditorDialog(
                 )
                 Slider(
                     value = timerMinutes,
-                    onValueChange = { timerMinutes = it },
+                    onValueChange = { if (!isTimerLocked) timerMinutes = it },
+                    enabled = !isTimerLocked,
                     valueRange = 0f..240f,
                     steps = 47,
                 )
@@ -221,6 +243,7 @@ private fun GroupEditorDialog(
                                 false,
                             ).show()
                         },
+                        enabled = !isActivePeriodLocked,
                         modifier = Modifier.weight(1f),
                     ) {
                         Text("Start ${formatMinutesOfDay(startMin)}")
@@ -235,6 +258,7 @@ private fun GroupEditorDialog(
                                 false,
                             ).show()
                         },
+                        enabled = !isActivePeriodLocked,
                         modifier = Modifier.weight(1f),
                     ) {
                         Text("End ${formatMinutesOfDay(endMin)}")

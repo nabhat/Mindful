@@ -39,6 +39,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mindful.android.data.local.entities.AppRestrictionEntity
+import com.mindful.android.data.local.entities.ParentalControlsEntity
+import com.mindful.android.domain.parental.InvincibleLockPolicy
 import com.mindful.android.domain.usage.UsageSortType
 import com.mindful.android.enums.ReminderType
 import com.mindful.android.models.AppInfoItem
@@ -50,6 +52,7 @@ import kotlin.math.roundToInt
 @Composable
 fun AppsUsageTab(
     state: DashboardUiState,
+    parentalControls: ParentalControlsEntity = ParentalControlsEntity(),
     onSearchQueryChange: (String) -> Unit,
     onSortTypeChange: (UsageSortType) -> Unit,
     onToggleIncludeUnused: () -> Unit,
@@ -142,6 +145,8 @@ fun AppsUsageTab(
         AppLimitEditorDialog(
             app = targetApp,
             existing = existing,
+            isTimerLocked = InvincibleLockPolicy.isAppTimerLocked(existing, parentalControls),
+            isLaunchLimitLocked = InvincibleLockPolicy.isAppLaunchLimitLocked(existing, parentalControls),
             onDismiss = { editingApp = null },
             onSave = { timerSec, launchLimit, reminderType, canAccessInternet ->
                 onSaveAppLimits(
@@ -236,6 +241,8 @@ private fun AppUsageRow(
 private fun AppLimitEditorDialog(
     app: AppInfoItem,
     existing: AppRestrictionEntity,
+    isTimerLocked: Boolean,
+    isLaunchLimitLocked: Boolean,
     onDismiss: () -> Unit,
     onSave: (
         timerSec: Int,
@@ -254,6 +261,13 @@ private fun AppLimitEditorDialog(
         title = { Text(app.name) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (isTimerLocked || isLaunchLimitLocked) {
+                    Text(
+                        text = "Locked by Invincible Mode",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 Text(
                     text = if (timerMinutes.roundToInt() == 0) {
                         "Daily timer: Off"
@@ -264,7 +278,8 @@ private fun AppLimitEditorDialog(
                 )
                 Slider(
                     value = timerMinutes,
-                    onValueChange = { timerMinutes = it },
+                    onValueChange = { if (!isTimerLocked) timerMinutes = it },
+                    enabled = !isTimerLocked,
                     valueRange = 0f..180f,
                     steps = 35,
                 )
@@ -279,7 +294,8 @@ private fun AppLimitEditorDialog(
                 )
                 Slider(
                     value = launchLimit,
-                    onValueChange = { launchLimit = it },
+                    onValueChange = { if (!isLaunchLimitLocked) launchLimit = it },
+                    enabled = !isLaunchLimitLocked,
                     valueRange = 0f..50f,
                     steps = 49,
                 )

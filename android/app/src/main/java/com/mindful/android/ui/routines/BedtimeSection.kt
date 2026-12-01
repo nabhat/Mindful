@@ -26,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.mindful.android.data.local.entities.ParentalControlsEntity
+import com.mindful.android.domain.parental.InvincibleLockPolicy
 import com.mindful.android.models.AppInfoItem
 import com.mindful.android.utils.DateTimeUtils
 
@@ -35,6 +37,7 @@ private val DAY_LABELS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 fun BedtimeSection(
     state: BedtimeUiState,
     installedApps: List<AppInfoItem>,
+    parentalControls: ParentalControlsEntity = ParentalControlsEntity(),
     onSetStartMinutes: (Int) -> Unit,
     onSetEndMinutes: (Int) -> Unit,
     onToggleDay: (Int) -> Unit,
@@ -44,6 +47,7 @@ fun BedtimeSection(
 ) {
     val context = LocalContext.current
     var showAppPicker by remember { mutableStateOf(false) }
+    val isBedtimeLocked = InvincibleLockPolicy.isBedtimeLocked(state.schedule, parentalControls)
 
     Column(
         modifier = Modifier
@@ -57,6 +61,14 @@ fun BedtimeSection(
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold,
         )
+
+        if (isBedtimeLocked) {
+            Text(
+                text = "Bedtime schedule is locked by Invincible Mode.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -77,6 +89,7 @@ fun BedtimeSection(
                 Switch(
                     checked = state.schedule.isScheduleOn,
                     onCheckedChange = onSetScheduleEnabled,
+                    enabled = !isBedtimeLocked,
                 )
             }
         }
@@ -103,6 +116,7 @@ fun BedtimeSection(
                         false,
                     ).show()
                 },
+                enabled = !isBedtimeLocked,
                 modifier = Modifier.weight(1f),
             ) {
                 Text("Start: ${formatMinutesOfDay(state.schedule.scheduleStartTime)}")
@@ -118,6 +132,7 @@ fun BedtimeSection(
                         false,
                     ).show()
                 },
+                enabled = !isBedtimeLocked,
                 modifier = Modifier.weight(1f),
             ) {
                 Text("End: ${formatMinutesOfDay(state.schedule.scheduleEndTime)}")
@@ -134,6 +149,7 @@ fun BedtimeSection(
                 FilterChip(
                     selected = active,
                     onClick = { onToggleDay(index) },
+                    enabled = !isBedtimeLocked,
                     label = { Text(label) },
                 )
             }
@@ -151,12 +167,14 @@ fun BedtimeSection(
                 Switch(
                     checked = state.schedule.shouldStartDnd,
                     onCheckedChange = onSetShouldStartDnd,
+                    enabled = !isBedtimeLocked,
                 )
             }
         }
 
         OutlinedButton(
             onClick = { showAppPicker = true },
+            enabled = !isBedtimeLocked,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text("Distracting Apps (${state.schedule.distractingApps.size} selected)")

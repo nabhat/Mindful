@@ -26,6 +26,7 @@ import com.mindful.android.ui.routines.formatMinutesOfDay
 @Composable
 fun ParentalControlsSection(
     state: ParentalControlsUiState,
+    authErrorMessage: String? = null,
     onToggleProtectedAccess: () -> Unit,
     onToggleInvincibleMode: () -> Unit,
     onSetUninstallWindowTime: (Int) -> Unit,
@@ -77,6 +78,14 @@ fun ParentalControlsSection(
                     Switch(
                         checked = controls.protectedAccess,
                         onCheckedChange = { onToggleProtectedAccess() },
+                    )
+                }
+
+                authErrorMessage?.let { error ->
+                    Text(
+                        text = error,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
                     )
                 }
 

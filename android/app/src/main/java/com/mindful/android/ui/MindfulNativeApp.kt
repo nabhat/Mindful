@@ -5,8 +5,10 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -18,6 +20,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -35,11 +38,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mindful.android.MindfulCoreController
 import com.mindful.android.domain.navigation.DeepLinkDestination
 import com.mindful.android.enums.AppThemeMode
 import com.mindful.android.enums.DefaultHomeTab
+import com.mindful.android.ui.auth.AuthGateState
 import com.mindful.android.ui.controls.ParentalControlsSection
 import com.mindful.android.ui.controls.ParentalControlsViewModel
 import com.mindful.android.ui.controls.RestrictionGroupsSection
@@ -84,6 +89,10 @@ fun MindfulNativeApp(
     deepLinkDestination: DeepLinkDestination?,
     deepLinkNonce: Int,
     isSelfRestart: Boolean,
+    authGateState: AuthGateState = AuthGateState(),
+    onRequestUnlock: () -> Unit = {},
+    onToggleProtectedAccess: () -> Unit = parentalControlsViewModel::toggleProtectedAccess,
+    onSyncProtectedAccess: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val dashboardState by dashboardViewModel.uiState.collectAsState()
@@ -100,6 +109,10 @@ fun MindfulNativeApp(
     var routinesSubTab by remember { mutableIntStateOf(0) }
     var setupSubTab by remember { mutableIntStateOf(0) }
     var appliedInitialHomeTab by remember { mutableStateOf(false) }
+
+    LaunchedEffect(parentalState.controls.protectedAccess) {
+        onSyncProtectedAccess(parentalState.controls.protectedAccess)
+    }
 
     LaunchedEffect(settingsState.isLoading, deepLinkDestination) {
         if (!appliedInitialHomeTab && !settingsState.isLoading && deepLinkDestination == null) {
@@ -195,20 +208,26 @@ fun MindfulNativeApp(
     }
 
     MaterialTheme(colorScheme = colorScheme) {
-        Scaffold(
-            bottomBar = {
-                NavigationBar {
-                    HomeNavTab.entries.forEachIndexed { index, tab ->
-                        NavigationBarItem(
-                            selected = selectedTab == index,
-                            onClick = { selectedTab = index },
-                            icon = { Text(tab.label.take(1)) },
-                            label = { Text(tab.label) },
-                        )
+        if (authGateState.isProtected && !authGateState.isUnlocked) {
+            ProtectedAccessLockScreen(
+                errorMessage = authGateState.errorMessage,
+                onUnlock = onRequestUnlock,
+            )
+        } else {
+            Scaffold(
+                bottomBar = {
+                    NavigationBar {
+                        HomeNavTab.entries.forEachIndexed { index, tab ->
+                            NavigationBarItem(
+                                selected = selectedTab == index,
+                                onClick = { selectedTab = index },
+                                icon = { Text(tab.label.take(1)) },
+                                label = { Text(tab.label) },
+                            )
+                        }
                     }
-                }
-            },
-        ) { innerPadding ->
+                },
+            ) { innerPadding ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -250,6 +269,7 @@ fun MindfulNativeApp(
                         if (appsSubTab == 0) {
                             AppsUsageTab(
                                 state = dashboardState,
+                                parentalControls = parentalState.controls,
                                 onSearchQueryChange = dashboardViewModel::updateSearchQuery,
                                 onSortTypeChange = dashboardViewModel::updateSortType,
                                 onToggleIncludeUnused = dashboardViewModel::toggleIncludeUnused,
@@ -259,6 +279,7 @@ fun MindfulNativeApp(
                             RestrictionGroupsSection(
                                 state = groupsState,
                                 installedApps = dashboardState.allApps,
+                                parentalControls = parentalState.controls,
                                 onCreateGroup = restrictionGroupsViewModel::createGroup,
                                 onUpdateGroup = restrictionGroupsViewModel::updateGroup,
                                 onDeleteGroup = restrictionGroupsViewModel::deleteGroup,
@@ -288,6 +309,7 @@ fun MindfulNativeApp(
                         bedtimeState = bedtimeState,
                         notificationsState = notificationsState,
                         installedApps = dashboardState.allApps,
+                        parentalControls = parentalState.controls,
                         onToggleFeature = wellbeingViewModel::toggleFeature,
                         onSetAllowedShortsTimeSec = wellbeingViewModel::setAllowedShortsTimeSec,
                         onToggleBlockNsfwSites = wellbeingViewModel::toggleBlockNsfwSites,
@@ -339,7 +361,8 @@ fun MindfulNativeApp(
                             0 -> PermissionsTab(controller = controller)
                             1 -> ParentalControlsSection(
                                 state = parentalState,
-                                onToggleProtectedAccess = parentalControlsViewModel::toggleProtectedAccess,
+                                authErrorMessage = authGateState.errorMessage,
+                                onToggleProtectedAccess = onToggleProtectedAccess,
                                 onToggleInvincibleMode = parentalControlsViewModel::toggleInvincibleMode,
                                 onSetUninstallWindowTime = parentalControlsViewModel::setUninstallWindowTime,
                                 onSetInvincibleWindowTime = parentalControlsViewModel::setInvincibleWindowTime,
@@ -374,6 +397,47 @@ fun MindfulNativeApp(
                         }
                     }
                 }
+            }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProtectedAccessLockScreen(
+    errorMessage: String?,
+    onUnlock: () -> Unit,
+) {
+    Surface(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = "Mindful Locked",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Verify your identity to access settings and controls.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            errorMessage?.let { error ->
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = error,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            Spacer(modifier = Modifier.height(20.dp))
+            Button(onClick = onUnlock) {
+                Text("Unlock")
             }
         }
     }

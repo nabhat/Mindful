@@ -17,10 +17,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import com.mindful.android.data.local.MindfulDatabase
 import com.mindful.android.data.repository.AppRestrictionsRepository
 import com.mindful.android.data.repository.BedtimeRepository
@@ -44,6 +48,8 @@ import com.mindful.android.helpers.AlarmTasksSchedulingHelper.scheduleMidnightRe
 import com.mindful.android.helpers.device.NotificationHelper
 import com.mindful.android.helpers.storage.SharedPrefsHelper
 import com.mindful.android.ui.MindfulNativeApp
+import com.mindful.android.ui.auth.BiometricAuthHelper
+import com.mindful.android.ui.auth.ProtectedAccessController
 import com.mindful.android.ui.controls.ParentalControlsViewModel
 import com.mindful.android.ui.controls.RestrictionGroupsViewModel
 import com.mindful.android.ui.dashboard.ControllerDashboardDataSource
@@ -64,6 +70,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var restrictionGroupsViewModel: RestrictionGroupsViewModel
     private lateinit var parentalControlsViewModel: ParentalControlsViewModel
     private lateinit var settingsViewModel: SettingsViewModel
+    private lateinit var protectedAccessController: ProtectedAccessController
     private lateinit var vpnPermissionLauncher: ActivityResultLauncher<Intent>
 
     private var deepLinkDestination by mutableStateOf<DeepLinkDestination?>(null)
@@ -135,11 +142,26 @@ class MainActivity : AppCompatActivity() {
                 syncTarget = ControllerGroupsServiceSyncTarget(coreController),
             ),
         )
+        val parentalControlsRepository = ParentalControlsRepository(database.uniqueConfigDao())
         parentalControlsViewModel = ParentalControlsViewModel(
-            repository = ParentalControlsRepository(database.uniqueConfigDao()),
+            repository = parentalControlsRepository,
             isAdminGrantedProvider = { coreController.getAndAskAdminPermission(false) },
             requestAdminPermissionAction = { coreController.getAndAskAdminPermission(true) },
             disableAdminAction = { coreController.disableDeviceAdmin() },
+        )
+        val initialProtectedAccess = runBlocking(Dispatchers.IO) {
+            parentalControlsRepository.loadControls().protectedAccess
+        }
+        lateinit var authHelper: BiometricAuthHelper
+        protectedAccessController = ProtectedAccessController(
+            initialProtectedAccess = initialProtectedAccess,
+            availabilityProvider = { authHelper.checkAvailability() },
+            promptAction = { authHelper.showPrompt() },
+        )
+        authHelper = BiometricAuthHelper(
+            activity = this,
+            onSuccess = protectedAccessController::onAuthSucceeded,
+            onFailure = protectedAccessController::onAuthError,
         )
         settingsViewModel = SettingsViewModel(
             repository = SettingsRepository(
@@ -164,6 +186,12 @@ class MainActivity : AppCompatActivity() {
             intent.getBooleanExtra(AppConstants.INTENT_EXTRA_IS_SELF_RESTART, false)
 
         setContent {
+            val authGateState by protectedAccessController.state.collectAsState()
+            LaunchedEffect(Unit) {
+                if (authGateState.isProtected && !authGateState.isUnlocked) {
+                    protectedAccessController.requestUnlock()
+                }
+            }
             MindfulNativeApp(
                 controller = coreController,
                 dashboardViewModel = dashboardViewModel,
@@ -177,6 +205,15 @@ class MainActivity : AppCompatActivity() {
                 deepLinkDestination = deepLinkDestination,
                 deepLinkNonce = deepLinkNonce,
                 isSelfRestart = isSelfRestart,
+                authGateState = authGateState,
+                onRequestUnlock = protectedAccessController::requestUnlock,
+                onToggleProtectedAccess = {
+                    val currentlyProtected = parentalControlsViewModel.uiState.value.controls.protectedAccess
+                    protectedAccessController.requestToggleProtectedAccess(currentlyProtected) {
+                        parentalControlsViewModel.toggleProtectedAccess()
+                    }
+                },
+                onSyncProtectedAccess = protectedAccessController::onProtectedAccessChanged,
             )
         }
     }

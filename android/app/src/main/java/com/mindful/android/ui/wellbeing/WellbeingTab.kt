@@ -30,12 +30,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.mindful.android.data.local.entities.ParentalControlsEntity
+import com.mindful.android.domain.parental.InvincibleLockPolicy
 import com.mindful.android.enums.PlatformFeatures
 import com.mindful.android.utils.DateTimeUtils
 
 @Composable
 fun WellbeingTab(
     state: WellbeingUiState,
+    parentalControls: ParentalControlsEntity = ParentalControlsEntity(),
     onToggleFeature: (PlatformFeatures) -> Unit,
     onSetAllowedShortsTimeSec: (Int) -> Unit,
     onToggleBlockNsfwSites: () -> Unit,
@@ -75,6 +78,7 @@ fun WellbeingTab(
         if (sectionIndex == 0) {
             ShortsBlockingSection(
                 state = state,
+                isShortsLocked = InvincibleLockPolicy.isShortsTimerLocked(state.wellbeing, parentalControls),
                 onToggleFeature = onToggleFeature,
                 onSetAllowedShortsTimeSec = onSetAllowedShortsTimeSec,
             )
@@ -128,11 +132,20 @@ fun WellbeingTab(
 @Composable
 private fun ShortsBlockingSection(
     state: WellbeingUiState,
+    isShortsLocked: Boolean,
     onToggleFeature: (PlatformFeatures) -> Unit,
     onSetAllowedShortsTimeSec: (Int) -> Unit,
 ) {
     val allowedSec = state.wellbeing.allowedShortsTimeSec
     val shortsWatchedSec = (state.shortsScreenTimeMs / 1000L).toInt()
+
+    if (isShortsLocked) {
+        Text(
+            text = "Shorts allowance and platform locks are protected by Invincible Mode.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -177,6 +190,7 @@ private fun ShortsBlockingSection(
             FilterChip(
                 selected = allowedSec == targetSec,
                 onClick = { onSetAllowedShortsTimeSec(mins * 60) },
+                enabled = !isShortsLocked,
                 label = {
                     Text(if (mins == 0) "Block (0m)" else DateTimeUtils.minutesToTimeStr(mins))
                 },
@@ -202,6 +216,7 @@ private fun ShortsBlockingSection(
                 Switch(
                     checked = enabled,
                     onCheckedChange = { onToggleFeature(feature) },
+                    enabled = !isShortsLocked,
                 )
             }
         }

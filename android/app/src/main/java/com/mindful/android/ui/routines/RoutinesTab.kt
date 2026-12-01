@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.mindful.android.data.local.entities.NotificationEntity
+import com.mindful.android.data.local.entities.ParentalControlsEntity
 import com.mindful.android.enums.PlatformFeatures
 import com.mindful.android.enums.RecapType
 import com.mindful.android.models.AppInfoItem
@@ -32,6 +33,7 @@ fun RoutinesTab(
     bedtimeState: BedtimeUiState,
     notificationsState: NotificationsUiState,
     installedApps: List<AppInfoItem>,
+    parentalControls: ParentalControlsEntity = ParentalControlsEntity(),
     onToggleFeature: (PlatformFeatures) -> Unit,
     onSetAllowedShortsTimeSec: (Int) -> Unit,
     onToggleBlockNsfwSites: () -> Unit,
@@ -83,6 +85,7 @@ fun RoutinesTab(
         when (selectedSection) {
             0 -> WellbeingTab(
                 state = wellbeingState,
+                parentalControls = parentalControls,
                 onToggleFeature = onToggleFeature,
                 onSetAllowedShortsTimeSec = onSetAllowedShortsTimeSec,
                 onToggleBlockNsfwSites = onToggleBlockNsfwSites,
@@ -93,6 +96,7 @@ fun RoutinesTab(
             1 -> BedtimeSection(
                 state = bedtimeState,
                 installedApps = installedApps,
+                parentalControls = parentalControls,
                 onSetStartMinutes = onSetBedtimeStart,
                 onSetEndMinutes = onSetBedtimeEnd,
                 onToggleDay = onToggleBedtimeDay,
