@@ -244,4 +244,84 @@ class HardBlockPolicyTest {
         val attemptedTurnOff = controlsRepo.toggleBlockUninstallInSettings(nowMs = baseNowMs + 1000L)
         assertTrue(attemptedTurnOff.blockUninstallInSettings)
     }
+
+    @Test
+    fun activeHardBlock_automaticallyLocksUninstallAndAdminUntilExpiry() {
+        val emptyControls = ParentalControlsEntity(blockUninstallInSettings = false)
+        val emptyWellbeing = WellbeingEntity()
+        val noHardBlockApps = listOf(AppRestrictionEntity(appPackage = "com.youtube", timerSec = 600))
+
+        assertFalse(
+            HardBlockPolicy.hasAnyActiveHardBlock(
+                controls = emptyControls,
+                wellbeing = emptyWellbeing,
+                restrictions = noHardBlockApps,
+                nowMs = baseNowMs,
+            ),
+        )
+        assertTrue(HardBlockPolicy.canDisableDeviceAdmin(emptyControls, hasActiveHardBlock = false, nowMs = baseNowMs))
+
+        // 1) App X-day hard block triggers active hard-block state -> locks Admin & Settings uninstall
+        val appBlocked = listOf(
+            AppRestrictionEntity(
+                appPackage = "com.instagram",
+                hardBlockUntilMs = baseNowMs + 3 * AppConstants.ONE_DAY_IN_MS,
+            ),
+        )
+        assertTrue(
+            HardBlockPolicy.hasAnyActiveHardBlock(
+                controls = emptyControls,
+                wellbeing = emptyWellbeing,
+                restrictions = appBlocked,
+                nowMs = baseNowMs + 1000L,
+            ),
+        )
+        assertEquals(
+            baseNowMs + 3 * AppConstants.ONE_DAY_IN_MS,
+            HardBlockPolicy.computeMaxHardBlockUntilMs(emptyControls, emptyWellbeing, appBlocked),
+        )
+        assertFalse(HardBlockPolicy.canDisableDeviceAdmin(emptyControls, hasActiveHardBlock = true, nowMs = baseNowMs + 1000L))
+        assertTrue(
+            HardBlockPolicy.shouldBlockSystemSettings(
+                isAdminGranted = true,
+                controls = emptyControls,
+                nowTodMinutes = 800,
+                nowMs = baseNowMs + 1000L,
+                hasActiveHardBlock = true,
+            ),
+        )
+
+        // 2) Website hard block also triggers active hard-block state
+        val siteLockedWellbeing = WellbeingEntity(
+            blockedWebsites = listOf("reddit.com"),
+            siteHardBlockUntilMs = mapOf("reddit.com" to baseNowMs + 5 * AppConstants.ONE_DAY_IN_MS),
+        )
+        assertTrue(
+            HardBlockPolicy.hasAnyActiveHardBlock(
+                controls = emptyControls,
+                wellbeing = siteLockedWellbeing,
+                restrictions = emptyList(),
+                nowMs = baseNowMs + 1000L,
+            ),
+        )
+
+        // 3) Once expired, uninstall & Admin deactivation unlock automatically
+        assertFalse(
+            HardBlockPolicy.hasAnyActiveHardBlock(
+                controls = emptyControls,
+                wellbeing = siteLockedWellbeing,
+                restrictions = appBlocked,
+                nowMs = baseNowMs + 5 * AppConstants.ONE_DAY_IN_MS + 1L,
+            ),
+        )
+        assertFalse(
+            HardBlockPolicy.shouldBlockSystemSettings(
+                isAdminGranted = true,
+                controls = emptyControls,
+                nowTodMinutes = 800,
+                nowMs = baseNowMs + 5 * AppConstants.ONE_DAY_IN_MS + 1L,
+                hasActiveHardBlock = false,
+            ),
+        )
+    }
 }

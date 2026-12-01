@@ -31,7 +31,6 @@ import com.mindful.android.AppConstants.SETTINGS_PACKAGE
 import com.mindful.android.AppConstants.SNAPCHAT_PACKAGE
 import com.mindful.android.AppConstants.YOUTUBE_PACKAGE
 import com.mindful.android.R
-import com.mindful.android.domain.parental.HardBlockPolicy
 import com.mindful.android.enums.PlatformFeatures
 import com.mindful.android.helpers.device.PermissionsHelper
 import com.mindful.android.helpers.storage.SharedPrefsHelper
@@ -210,10 +209,7 @@ class MindfulAccessibilityService : AccessibilityService(), OnSharedPreferenceCh
                 wellbeing.blockedWebsites.isNotEmpty() ||
                 wellbeing.nsfwWebsites.isNotEmpty() ||
                 wellbeing.blockNsfwSites ||
-                HardBlockPolicy.shouldBlockSystemSettings(
-                    isAdminGranted = PermissionsHelper.getAndAskAdminPermission(this, false),
-                    controls = DeviceFeaturesManager.loadTamperControls(this),
-                )
+                DeviceFeaturesManager.shouldBlockSettingsNow(this)
     }
 
 
@@ -248,11 +244,7 @@ class MindfulAccessibilityService : AccessibilityService(), OnSharedPreferenceCh
             val pm = packageManager
 
             // Check admin and tamper protection before adding settings to blocked packages
-            if (HardBlockPolicy.shouldBlockSystemSettings(
-                    isAdminGranted = PermissionsHelper.getAndAskAdminPermission(this, false),
-                    controls = DeviceFeaturesManager.loadTamperControls(this),
-                )
-            ) {
+            if (DeviceFeaturesManager.shouldBlockSettingsNow(this)) {
                 devicePlatformPackages.add(SETTINGS_PACKAGE)
             }
 

@@ -45,6 +45,7 @@ import com.mindful.android.data.repository.SharedPrefsCrashLogStore
 import com.mindful.android.data.repository.WellbeingRepository
 import com.mindful.android.domain.navigation.DeepLinkDestination
 import com.mindful.android.domain.navigation.MindfulDeepLinkParser
+import com.mindful.android.domain.parental.HardBlockPolicy
 import com.mindful.android.domain.parental.HardLockedSetting
 import com.mindful.android.helpers.AlarmTasksSchedulingHelper.scheduleMidnightResetTask
 import com.mindful.android.helpers.device.NotificationHelper
@@ -102,9 +103,11 @@ class MainActivity : AppCompatActivity() {
         )
 
         val database = MindfulDatabase.getInstance(this)
+        lateinit var syncAllTamperState: () -> Unit
         val restrictionsRepository = AppRestrictionsRepository(
             dao = database.appRestrictionDao(),
             syncTarget = MindfulControllerSyncTarget(coreController),
+            onHardBlockChanged = { syncAllTamperState() },
         )
         dashboardViewModel = DashboardViewModel(
             dataSource = ControllerDashboardDataSource(coreController, database),
@@ -121,6 +124,7 @@ class MainActivity : AppCompatActivity() {
             repository = WellbeingRepository(
                 uniqueConfigDao = database.uniqueConfigDao(),
                 serviceTarget = ControllerWellbeingServiceTarget(coreController),
+                onHardBlockChanged = { syncAllTamperState() },
             ),
             shortsScreenTimeProvider = { coreController.getShortsScreenTimeMs() },
         )
@@ -144,28 +148,68 @@ class MainActivity : AppCompatActivity() {
                 syncTarget = ControllerGroupsServiceSyncTarget(coreController),
             ),
         )
-        val syncTamperProtection: (com.mindful.android.data.local.entities.ParentalControlsEntity) -> Unit = { controls ->
+        val syncTamperProtectionPayload: (
+            com.mindful.android.data.local.entities.ParentalControlsEntity,
+            com.mindful.android.data.local.entities.WellbeingEntity,
+            List<com.mindful.android.data.local.entities.AppRestrictionEntity>,
+        ) -> Unit = { controls, wellbeing, restrictions ->
+            val maxHardBlockUntil = HardBlockPolicy.computeMaxHardBlockUntilMs(
+                controls = controls,
+                wellbeing = wellbeing,
+                restrictions = restrictions,
+            )
             val payload = JSONObject().apply {
                 put("blockUninstallInSettings", controls.blockUninstallInSettings)
                 put("uninstallWindowTime", controls.uninstallWindowTime)
-                put("parentalHardLockUntilMs", controls.hardLockedSettings[HardLockedSetting.PARENTAL_CONTROLS.key] ?: 0L)
+                put(
+                    "parentalHardLockUntilMs",
+                    controls.hardLockedSettings[HardLockedSetting.PARENTAL_CONTROLS.key] ?: 0L,
+                )
+                put("activeHardBlockUntilMs", maxHardBlockUntil)
             }.toString()
             coreController.updateTamperProtectionJson(payload)
         }
+        syncAllTamperState = {
+            val controls = database.uniqueConfigDao().loadParentalControls()
+                ?: com.mindful.android.data.local.entities.ParentalControlsEntity()
+            val wellbeing = database.uniqueConfigDao().loadWellbeing()
+                ?: com.mindful.android.data.local.entities.WellbeingEntity()
+            val restrictions = database.appRestrictionDao().fetchAll()
+            syncTamperProtectionPayload(controls, wellbeing, restrictions)
+            parentalControlsViewModel.refresh()
+        }
         val parentalControlsRepository = ParentalControlsRepository(
             uniqueConfigDao = database.uniqueConfigDao(),
-            onControlsUpdated = syncTamperProtection,
+            onControlsUpdated = { controls ->
+                val wellbeing = database.uniqueConfigDao().loadWellbeing()
+                    ?: com.mindful.android.data.local.entities.WellbeingEntity()
+                val restrictions = database.appRestrictionDao().fetchAll()
+                syncTamperProtectionPayload(controls, wellbeing, restrictions)
+            },
         )
         parentalControlsViewModel = ParentalControlsViewModel(
             repository = parentalControlsRepository,
             isAdminGrantedProvider = { coreController.getAndAskAdminPermission(false) },
             requestAdminPermissionAction = { coreController.getAndAskAdminPermission(true) },
             disableAdminAction = { coreController.disableDeviceAdmin() },
+            hasActiveHardBlockProvider = {
+                HardBlockPolicy.hasAnyActiveHardBlock(
+                    controls = database.uniqueConfigDao().loadParentalControls()
+                        ?: com.mindful.android.data.local.entities.ParentalControlsEntity(),
+                    wellbeing = database.uniqueConfigDao().loadWellbeing()
+                        ?: com.mindful.android.data.local.entities.WellbeingEntity(),
+                    restrictions = database.appRestrictionDao().fetchAll(),
+                )
+            },
         )
         val initialControls = runBlocking(Dispatchers.IO) {
-            parentalControlsRepository.loadControls()
+            val controls = parentalControlsRepository.loadControls()
+            val wellbeing = database.uniqueConfigDao().loadWellbeing()
+                ?: com.mindful.android.data.local.entities.WellbeingEntity()
+            val restrictions = database.appRestrictionDao().fetchAll()
+            syncTamperProtectionPayload(controls, wellbeing, restrictions)
+            controls
         }
-        syncTamperProtection(initialControls)
         val initialProtectedAccess = initialControls.protectedAccess
         lateinit var authHelper: BiometricAuthHelper
         protectedAccessController = ProtectedAccessController(

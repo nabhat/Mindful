@@ -13,6 +13,7 @@ import com.mindful.android.models.AppRestriction
 class AppRestrictionsRepository(
     private val dao: AppRestrictionDao,
     private val syncTarget: NativeServiceSyncTarget,
+    private val onHardBlockChanged: (() -> Unit)? = null,
 ) {
     fun getAllRestrictions(): Map<String, AppRestrictionEntity> =
         dao.fetchAll().associateBy { it.appPackage }
@@ -69,6 +70,7 @@ class AppRestrictionsRepository(
         val updated = current.copy(hardBlockUntilMs = mergedUntil)
         dao.upsert(updated)
         syncAllToServices(nowMs)
+        onHardBlockChanged?.invoke()
         return updated
     }
 

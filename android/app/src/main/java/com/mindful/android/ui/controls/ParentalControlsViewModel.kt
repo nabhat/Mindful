@@ -14,13 +14,18 @@ data class ParentalControlsUiState(
     val isLoading: Boolean = true,
     val controls: ParentalControlsEntity = ParentalControlsEntity(),
     val isAdminGranted: Boolean = false,
-)
+    val hasActiveHardBlock: Boolean = false,
+) {
+    val canDisableAdmin: Boolean
+        get() = HardBlockPolicy.canDisableDeviceAdmin(controls, hasActiveHardBlock)
+}
 
 class ParentalControlsViewModel(
     private val repository: ParentalControlsRepository,
     private val isAdminGrantedProvider: () -> Boolean,
     private val requestAdminPermissionAction: () -> Unit,
     private val disableAdminAction: () -> Unit,
+    private val hasActiveHardBlockProvider: () -> Boolean = { false },
     private val runImmediately: Boolean = false,
 ) {
     private val ioExecutor = Executors.newSingleThreadExecutor()
@@ -38,6 +43,7 @@ class ParentalControlsViewModel(
                     isLoading = false,
                     controls = repository.loadControls(),
                     isAdminGranted = isAdminGrantedProvider(),
+                    hasActiveHardBlock = hasActiveHardBlockProvider(),
                 )
             }
         }
@@ -51,13 +57,15 @@ class ParentalControlsViewModel(
     fun disableAdmin() {
         execute {
             val controls = repository.loadControls()
-            if (!HardBlockPolicy.isSettingLocked(controls, HardLockedSetting.PARENTAL_CONTROLS)) {
+            val hasHardBlock = hasActiveHardBlockProvider()
+            if (HardBlockPolicy.canDisableDeviceAdmin(controls, hasHardBlock)) {
                 disableAdminAction()
             }
             _uiState.update {
                 it.copy(
                     controls = controls,
                     isAdminGranted = isAdminGrantedProvider(),
+                    hasActiveHardBlock = hasHardBlock,
                 )
             }
         }

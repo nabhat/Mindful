@@ -1,7 +1,9 @@
 package com.mindful.android.domain.parental
 
 import com.mindful.android.AppConstants
+import com.mindful.android.data.local.entities.AppRestrictionEntity
 import com.mindful.android.data.local.entities.ParentalControlsEntity
+import com.mindful.android.data.local.entities.WellbeingEntity
 import com.mindful.android.utils.DateTimeUtils
 import kotlin.math.max
 
@@ -50,20 +52,47 @@ object HardBlockPolicy {
         nowMs: Long = System.currentTimeMillis(),
     ): Boolean = isActive(controls.hardLockedSettings[setting.key] ?: 0L, nowMs)
 
+    fun computeMaxHardBlockUntilMs(
+        controls: ParentalControlsEntity,
+        wellbeing: WellbeingEntity,
+        restrictions: List<AppRestrictionEntity>,
+    ): Long {
+        val maxApp = restrictions.maxOfOrNull { it.hardBlockUntilMs } ?: 0L
+        val maxSite = wellbeing.siteHardBlockUntilMs.values.maxOrNull() ?: 0L
+        val maxSetting = controls.hardLockedSettings.values.maxOrNull() ?: 0L
+        return maxOf(maxApp, maxSite, wellbeing.nsfwHardBlockUntilMs, maxSetting)
+    }
+
+    fun hasAnyActiveHardBlock(
+        controls: ParentalControlsEntity,
+        wellbeing: WellbeingEntity,
+        restrictions: List<AppRestrictionEntity>,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Boolean = computeMaxHardBlockUntilMs(controls, wellbeing, restrictions) > nowMs
+
+    fun canDisableDeviceAdmin(
+        controls: ParentalControlsEntity,
+        hasActiveHardBlock: Boolean,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Boolean = !hasActiveHardBlock && !isSettingLocked(controls, HardLockedSetting.PARENTAL_CONTROLS, nowMs)
+
     /**
-     * Blocks Settings-screen Device Admin / Accessibility tampering only when explicitly enabled
-     * (outside the 10-minute [ParentalControlsEntity.uninstallWindowTime]) or while
-     * [HardLockedSetting.PARENTAL_CONTROLS] is hard-locked. Granting Device Admin alone never
-     * locks the user out of uninstalling.
+     * Blocks Settings-screen Device Admin / Accessibility tampering while any multi-day hard block
+     * is running (unable to uninstall while committed), while [HardLockedSetting.PARENTAL_CONTROLS]
+     * is locked, or when [ParentalControlsEntity.blockUninstallInSettings] is explicitly enabled
+     * outside [ParentalControlsEntity.uninstallWindowTime].
      */
     fun shouldBlockSystemSettings(
         isAdminGranted: Boolean,
         controls: ParentalControlsEntity,
         nowTodMinutes: Int = DateTimeUtils.todayCalToTod(),
         nowMs: Long = System.currentTimeMillis(),
+        hasActiveHardBlock: Boolean = false,
     ): Boolean {
         if (!isAdminGranted) return false
-        if (isSettingLocked(controls, HardLockedSetting.PARENTAL_CONTROLS, nowMs)) return true
+        if (hasActiveHardBlock || isSettingLocked(controls, HardLockedSetting.PARENTAL_CONTROLS, nowMs)) {
+            return true
+        }
         if (!controls.blockUninstallInSettings) return false
         return !InvincibleWindowEvaluator.isWithinWindow(
             startTodMinutes = controls.uninstallWindowTime,

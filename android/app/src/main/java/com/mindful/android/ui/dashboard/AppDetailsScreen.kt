@@ -243,9 +243,9 @@ fun AppDetailsScreen(
                 }
                 Text(
                     text = if (isHardBlocked) {
-                        "Outright blocked until ${SimpleDateFormat("EEE, MMM d HH:mm", Locale.getDefault()).format(Date(restriction.hardBlockUntilMs))}. Other apps and settings stay editable."
+                        "Outright blocked until ${SimpleDateFormat("EEE, MMM d HH:mm", Locale.getDefault()).format(Date(restriction.hardBlockUntilMs))}. Unrelated apps & settings stay editable, and Device Admin locks uninstall while active."
                     } else {
-                        "Immediately block opening this app for X days. Active hard blocks cannot be shortened early, while all other apps & settings remain editable."
+                        "Immediately block opening this app for X days. Active hard blocks cannot be shortened early and lock uninstall if Device Admin is granted; unrelated apps & settings stay editable."
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

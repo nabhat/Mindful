@@ -117,18 +117,36 @@ fun ParentalControlsSection(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         Text("Tamper Protection (Device Admin)", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            text = if (state.isAdminGranted) "Active" else "Inactive",
+                            text = when {
+                                state.isAdminGranted && !state.canDisableAdmin ->
+                                    "Active • Uninstall locked while a Hard Block or Parental lock is active"
+                                state.isAdminGranted ->
+                                    "Active • Can be disabled anytime when no Hard Block is running"
+                                state.hasActiveHardBlock ->
+                                    "Inactive • Enable to block uninstall while your Hard Block is active"
+                                else ->
+                                    "Inactive • Optional unless you want uninstall protection during a Hard Block"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (state.isAdminGranted && state.hasActiveHardBlock) {
+                            MindfulPillBadge(
+                                text = "UNINSTALL LOCKED • HARD BLOCK ACTIVE",
+                                color = MindfulTokens.RoseRed,
+                            )
+                        }
                     }
                     if (state.isAdminGranted) {
                         OutlinedButton(
                             onClick = onDisableAdmin,
-                            enabled = !isParentalSettingsLocked,
+                            enabled = state.canDisableAdmin,
                         ) {
                             Text("Disable")
                         }
@@ -145,9 +163,9 @@ fun ParentalControlsSection(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Block Settings Deactivation / Uninstall", style = MaterialTheme.typography.titleSmall)
+                        Text("Always Block Settings Deactivation", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            text = "Blocks removing Device Admin or Accessibility in Android Settings outside the Uninstall Window.",
+                            text = "Active Hard Blocks automatically protect Device Admin and Accessibility in Settings; enable this to keep them locked anytime outside the Uninstall Window.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

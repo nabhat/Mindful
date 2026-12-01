@@ -496,10 +496,8 @@ fun MindfulNativeApp(
                         when (setupSubTab) {
                             0 -> PermissionsTab(
                                 controller = controller,
-                                canDisableAdmin = !HardBlockPolicy.isSettingLocked(
-                                    parentalState.controls,
-                                    HardLockedSetting.PARENTAL_CONTROLS,
-                                ),
+                                canDisableAdmin = parentalState.canDisableAdmin,
+                                hasActiveHardBlock = parentalState.hasActiveHardBlock,
                                 onPermissionsChanged = { parentalControlsViewModel.refresh() },
                             )
                             1 -> ParentalControlsSection(
@@ -730,6 +728,7 @@ private fun buildPermissionItems(
 private fun PermissionsTab(
     controller: MindfulCoreController,
     canDisableAdmin: Boolean = true,
+    hasActiveHardBlock: Boolean = false,
     onPermissionsChanged: () -> Unit = {},
 ) {
     var refreshTick by remember { mutableIntStateOf(0) }
@@ -797,10 +796,37 @@ private fun PermissionsTab(
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                         )
-                        MindfulPillBadge(
-                            text = if (granted) "GRANTED" else "REQUIRED",
-                            color = if (granted) MindfulTokens.EmeraldGreen else MindfulTokens.AmberYellow,
-                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            MindfulPillBadge(
+                                text = if (granted) "GRANTED" else "REQUIRED",
+                                color = if (granted) MindfulTokens.EmeraldGreen else MindfulTokens.AmberYellow,
+                            )
+                            if (item.title.startsWith("Device Admin") && granted && !canDisableAdmin) {
+                                MindfulPillBadge(
+                                    text = if (hasActiveHardBlock) "HARD-BLOCK LOCKED" else "LOCKED",
+                                    color = MindfulTokens.RoseRed,
+                                )
+                            }
+                        }
+                        if (item.title.startsWith("Device Admin")) {
+                            Text(
+                                text = when {
+                                    granted && hasActiveHardBlock ->
+                                        "Uninstall protection is locked while a Hard Block is active."
+                                    granted ->
+                                        "You can disable Device Admin whenever no Hard Block is running."
+                                    hasActiveHardBlock ->
+                                        "Enable Device Admin to prevent uninstalling Mindful during your active Hard Block."
+                                    else ->
+                                        "Optional tamper protection; locks uninstall automatically when a Hard Block runs."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                     if (!granted) {
                         Button(

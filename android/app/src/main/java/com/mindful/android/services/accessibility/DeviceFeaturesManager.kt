@@ -50,8 +50,7 @@ class DeviceFeaturesManager(
             context: Context,
             node: AccessibilityNodeInfo,
         ): Boolean {
-            val isAdmin = PermissionsHelper.getAndAskAdminPermission(context, false)
-            if (!HardBlockPolicy.shouldBlockSystemSettings(isAdmin, loadTamperControls(context))) {
+            if (!shouldBlockSettingsNow(context)) {
                 return false
             }
 
@@ -73,18 +72,27 @@ class DeviceFeaturesManager(
             return isAdminSectionOpen || isAccessibilitySectionOpen
         }
 
-        fun loadTamperControls(context: Context): ParentalControlsEntity {
+        fun shouldBlockSettingsNow(context: Context): Boolean {
+            val isAdmin = PermissionsHelper.getAndAskAdminPermission(context, false)
+            if (!isAdmin) return false
             val raw = SharedPrefsHelper.getSetTamperProtectionJson(context, null)
-            val obj = runCatching { JSONObject(raw) }.getOrNull() ?: return ParentalControlsEntity()
-            val hardLockUntil = obj.optLong("parentalHardLockUntilMs", 0L)
-            return ParentalControlsEntity(
+            val obj = runCatching { JSONObject(raw) }.getOrNull()
+                ?: return false
+            val parentalHardLockUntil = obj.optLong("parentalHardLockUntilMs", 0L)
+            val activeHardBlockUntil = obj.optLong("activeHardBlockUntilMs", 0L)
+            val controls = ParentalControlsEntity(
                 uninstallWindowTime = obj.optInt("uninstallWindowTime", 0),
                 blockUninstallInSettings = obj.optBoolean("blockUninstallInSettings", false),
-                hardLockedSettings = if (hardLockUntil > 0L) {
-                    mapOf(HardLockedSetting.PARENTAL_CONTROLS.key to hardLockUntil)
+                hardLockedSettings = if (parentalHardLockUntil > 0L) {
+                    mapOf(HardLockedSetting.PARENTAL_CONTROLS.key to parentalHardLockUntil)
                 } else {
                     emptyMap()
                 },
+            )
+            return HardBlockPolicy.shouldBlockSystemSettings(
+                isAdminGranted = true,
+                controls = controls,
+                hasActiveHardBlock = HardBlockPolicy.isActive(activeHardBlockUntil),
             )
         }
     }

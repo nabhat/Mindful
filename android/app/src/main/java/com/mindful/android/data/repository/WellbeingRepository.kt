@@ -26,6 +26,7 @@ class ControllerWellbeingServiceTarget(
 class WellbeingRepository(
     private val uniqueConfigDao: UniqueConfigDao,
     private val serviceTarget: WellbeingServiceTarget,
+    private val onHardBlockChanged: (() -> Unit)? = null,
 ) {
     fun loadWellbeing(): WellbeingEntity =
         uniqueConfigDao.loadWellbeing() ?: WellbeingEntity()
@@ -164,6 +165,7 @@ class WellbeingRepository(
     private fun saveAndSync(entity: WellbeingEntity): WellbeingEntity {
         uniqueConfigDao.saveWellbeing(entity)
         serviceTarget.updateWellBeingSettingsJson(entity.toServiceJson())
+        onHardBlockChanged?.invoke()
         return entity
     }
 }
