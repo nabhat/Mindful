@@ -32,7 +32,9 @@ import com.mindful.android.ui.dashboard.DashboardTab
 import com.mindful.android.ui.dashboard.DashboardViewModel
 import com.mindful.android.ui.focus.FocusTab
 import com.mindful.android.ui.focus.FocusViewModel
-import com.mindful.android.ui.wellbeing.WellbeingTab
+import com.mindful.android.ui.routines.BedtimeViewModel
+import com.mindful.android.ui.routines.NotificationsViewModel
+import com.mindful.android.ui.routines.RoutinesTab
 import com.mindful.android.ui.wellbeing.WellbeingViewModel
 
 data class PermissionCheckItem(
@@ -45,7 +47,7 @@ private enum class HomeNavTab(val label: String) {
     DASHBOARD("Home"),
     APPS("Apps"),
     FOCUS("Focus"),
-    WELLBEING("Blocking"),
+    ROUTINES("Routines"),
     PERMISSIONS("Setup"),
 }
 
@@ -55,12 +57,16 @@ fun MindfulNativeApp(
     dashboardViewModel: DashboardViewModel,
     focusViewModel: FocusViewModel,
     wellbeingViewModel: WellbeingViewModel,
+    bedtimeViewModel: BedtimeViewModel,
+    notificationsViewModel: NotificationsViewModel,
     isSelfRestart: Boolean,
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val dashboardState by dashboardViewModel.uiState.collectAsState()
     val focusState by focusViewModel.uiState.collectAsState()
     val wellbeingState by wellbeingViewModel.uiState.collectAsState()
+    val bedtimeState by bedtimeViewModel.uiState.collectAsState()
+    val notificationsState by notificationsViewModel.uiState.collectAsState()
 
     MaterialTheme {
         Scaffold(
@@ -114,13 +120,33 @@ fun MindfulNativeApp(
                         },
                     )
 
-                    HomeNavTab.WELLBEING -> WellbeingTab(
-                        state = wellbeingState,
+                    HomeNavTab.ROUTINES -> RoutinesTab(
+                        wellbeingState = wellbeingState,
+                        bedtimeState = bedtimeState,
+                        notificationsState = notificationsState,
+                        installedApps = dashboardState.allApps,
                         onToggleFeature = wellbeingViewModel::toggleFeature,
                         onSetAllowedShortsTimeSec = wellbeingViewModel::setAllowedShortsTimeSec,
                         onToggleBlockNsfwSites = wellbeingViewModel::toggleBlockNsfwSites,
                         onAddWebsite = wellbeingViewModel::addWebsite,
                         onRemoveBlockedWebsite = wellbeingViewModel::removeBlockedWebsite,
+                        onSetBedtimeStart = bedtimeViewModel::setStartTime,
+                        onSetBedtimeEnd = bedtimeViewModel::setEndTime,
+                        onToggleBedtimeDay = bedtimeViewModel::toggleDay,
+                        onSetBedtimeDnd = bedtimeViewModel::setShouldStartDnd,
+                        onToggleBedtimeApp = bedtimeViewModel::toggleDistractingApp,
+                        onSetBedtimeEnabled = bedtimeViewModel::setScheduleEnabled,
+                        onSearchNotifications = { notificationsViewModel.updateSearchQuery(it) },
+                        onSetRecapType = notificationsViewModel::setRecapType,
+                        onToggleStoreNonBatched = notificationsViewModel::toggleStoreNonBatched,
+                        onToggleBatchedApp = notificationsViewModel::toggleBatchedApp,
+                        onAddNotificationSchedule = notificationsViewModel::addSchedule,
+                        onToggleNotificationSchedule = notificationsViewModel::toggleSchedule,
+                        onRemoveNotificationSchedule = notificationsViewModel::removeSchedule,
+                        onMarkAllNotificationsRead = notificationsViewModel::markAllRead,
+                        onDeleteNotification = notificationsViewModel::deleteNotification,
+                        onOpenNotification = { controller.openAppWithNotificationThread(it.toModel()) },
+                        onRefreshNotifications = { notificationsViewModel.refresh() },
                     )
 
                     HomeNavTab.PERMISSIONS -> PermissionsTab(controller = controller)

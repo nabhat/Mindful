@@ -19,10 +19,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.mindful.android.data.local.MindfulDatabase
 import com.mindful.android.data.repository.AppRestrictionsRepository
+import com.mindful.android.data.repository.BedtimeRepository
+import com.mindful.android.data.repository.ControllerBedtimeServiceTarget
 import com.mindful.android.data.repository.ControllerFocusServiceTarget
+import com.mindful.android.data.repository.ControllerNotificationServiceTarget
 import com.mindful.android.data.repository.ControllerWellbeingServiceTarget
 import com.mindful.android.data.repository.FocusRepository
 import com.mindful.android.data.repository.MindfulControllerSyncTarget
+import com.mindful.android.data.repository.NotificationsRepository
 import com.mindful.android.data.repository.WellbeingRepository
 import com.mindful.android.helpers.AlarmTasksSchedulingHelper.scheduleMidnightResetTask
 import com.mindful.android.helpers.device.NotificationHelper
@@ -31,6 +35,8 @@ import com.mindful.android.ui.MindfulNativeApp
 import com.mindful.android.ui.dashboard.ControllerDashboardDataSource
 import com.mindful.android.ui.dashboard.DashboardViewModel
 import com.mindful.android.ui.focus.FocusViewModel
+import com.mindful.android.ui.routines.BedtimeViewModel
+import com.mindful.android.ui.routines.NotificationsViewModel
 import com.mindful.android.ui.wellbeing.WellbeingViewModel
 
 class MainActivity : AppCompatActivity() {
@@ -38,6 +44,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var dashboardViewModel: DashboardViewModel
     private lateinit var focusViewModel: FocusViewModel
     private lateinit var wellbeingViewModel: WellbeingViewModel
+    private lateinit var bedtimeViewModel: BedtimeViewModel
+    private lateinit var notificationsViewModel: NotificationsViewModel
     private lateinit var vpnPermissionLauncher: ActivityResultLauncher<Intent>
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -86,6 +94,19 @@ class MainActivity : AppCompatActivity() {
             ),
             shortsScreenTimeProvider = { coreController.getShortsScreenTimeMs() },
         )
+        bedtimeViewModel = BedtimeViewModel(
+            repository = BedtimeRepository(
+                uniqueConfigDao = database.uniqueConfigDao(),
+                serviceTarget = ControllerBedtimeServiceTarget(coreController),
+            ),
+        )
+        notificationsViewModel = NotificationsViewModel(
+            repository = NotificationsRepository(
+                notificationDao = database.notificationDao(),
+                uniqueConfigDao = database.uniqueConfigDao(),
+                serviceTarget = ControllerNotificationServiceTarget(coreController),
+            ),
+        )
 
         // Schedule midnight 12 task if already not scheduled
         scheduleMidnightResetTask(this, true)
@@ -101,12 +122,16 @@ class MainActivity : AppCompatActivity() {
                 dashboardViewModel = dashboardViewModel,
                 focusViewModel = focusViewModel,
                 wellbeingViewModel = wellbeingViewModel,
+                bedtimeViewModel = bedtimeViewModel,
+                notificationsViewModel = notificationsViewModel,
                 isSelfRestart = isSelfRestart,
             )
         }
     }
 
     override fun onDestroy() {
+        notificationsViewModel.dispose()
+        bedtimeViewModel.dispose()
         wellbeingViewModel.dispose()
         focusViewModel.dispose()
         dashboardViewModel.dispose()
