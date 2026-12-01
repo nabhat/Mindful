@@ -17,10 +17,10 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import com.mindful.android.AppConstants
 import com.mindful.android.R
+import com.mindful.android.data.local.MindfulDatabase
 import com.mindful.android.generics.SafeServiceConnection
 import com.mindful.android.helpers.AlarmTasksSchedulingHelper.scheduleNotificationBatchTask
 import com.mindful.android.helpers.device.NotificationHelper
-import com.mindful.android.helpers.storage.DriftDbHelper
 import com.mindful.android.helpers.storage.SharedPrefsHelper
 import com.mindful.android.models.Notification
 import com.mindful.android.models.NotificationSettings
@@ -66,7 +66,11 @@ class NotificationBatchReceiver : BroadcastReceiver() {
                 )
 
                 // Fetch unread notifications
-                val notifications = DriftDbHelper.fetchLast24HourUnreadNotifications(context)
+                val sinceMs = System.currentTimeMillis() - AppConstants.ONE_DAY_IN_MS
+                val notifications = MindfulDatabase.getInstance(context)
+                    .notificationDao()
+                    .fetchUnreadSince(sinceMs)
+                    .map { it.toModel() }
                 if (notifications.isNotEmpty()) {
                     if (settings.recapSummeryOnly) pushSummeryNotification(notifications.size)
                     else pushAllUnreadNotifications(notifications)
@@ -222,7 +226,10 @@ class NotificationBatchReceiver : BroadcastReceiver() {
                 }
 
                 // Mark all notifications as read
-                DriftDbHelper.markNotificationsAsRead(context, notifications.mapNotNull { it.id })
+                val ids = notifications.mapNotNull { it.id }
+                if (ids.isNotEmpty()) {
+                    MindfulDatabase.getInstance(context).notificationDao().markAsRead(ids)
+                }
 
             } catch (e: Exception) {
                 Log.e(

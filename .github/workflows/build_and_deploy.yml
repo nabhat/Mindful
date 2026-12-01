@@ -43,21 +43,43 @@ jobs:
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
 
+      - name: Check signing and Play Store config
+        env:
+          RAW_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 }}
+          RAW_SERVICE_JSON: ${{ secrets.SERVICE_ACCOUNT_JSON }}
+          RAW_PACKAGE_NAME: ${{ secrets.PACKAGE_NAME }}
+        run: |
+          if [ -n "$RAW_KEYSTORE" ]; then
+            echo "HAS_KEYSTORE=true" >> "$GITHUB_ENV"
+          else
+            echo "HAS_KEYSTORE=false" >> "$GITHUB_ENV"
+          fi
+          if [ -n "$RAW_SERVICE_JSON" ] && [ -n "$RAW_PACKAGE_NAME" ]; then
+            echo "HAS_PLAY_CONFIG=true" >> "$GITHUB_ENV"
+          else
+            echo "HAS_PLAY_CONFIG=false" >> "$GITHUB_ENV"
+          fi
+
       - name: Run unit tests
         working-directory: android
         run: gradle testDebugUnitTest --no-daemon --console=plain
 
       - name: Reconstruct Keystore File
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > "$HOME/keystore.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$HOME/keystore.jks"
           echo "KEYSTORE_FILE=$HOME/keystore.jks" >> "$GITHUB_ENV"
-          echo "KEY_ALIAS=${{ secrets.KEY_ALIAS }}" >> "$GITHUB_ENV"
-          echo "KEY_PASSWORD=${{ secrets.KEY_PASSWORD }}" >> "$GITHUB_ENV"
-          echo "STORE_PASSWORD=${{ secrets.STORE_PASSWORD }}" >> "$GITHUB_ENV"
+          echo "KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+          echo "STORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
 
       - name: Build signed Release AAB
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        if: env.HAS_KEYSTORE == 'true'
         working-directory: android
         run: |
           gradle bundleRelease --no-daemon \
@@ -65,7 +87,7 @@ jobs:
             -PversionCode="${{ env.VERSION_CODE }}"
 
       - name: Build Debug APK fallback (when keystore not configured)
-        if: ${{ secrets.KEYSTORE_BASE64 == '' }}
+        if: env.HAS_KEYSTORE != 'true'
         working-directory: android
         run: |
           gradle assembleDebug --no-daemon \
@@ -73,14 +95,21 @@ jobs:
             -PversionCode="${{ env.VERSION_CODE }}"
 
       - name: Upload Release AAB artifact
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        if: env.HAS_KEYSTORE == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: app-release-aab
           path: build/app/outputs/bundle/release/app-release.aab
 
+      - name: Upload Debug APK artifact
+        if: env.HAS_KEYSTORE != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: build/app/outputs/apk/debug/app-debug.apk
+
       - name: Upload AAB to Play Store
-        if: ${{ secrets.KEYSTORE_BASE64 != '' && secrets.SERVICE_ACCOUNT_JSON != '' && secrets.PACKAGE_NAME != '' }}
+        if: env.HAS_KEYSTORE == 'true' && env.HAS_PLAY_CONFIG == 'true'
         id: upload_google_play
         uses: r0adkll/upload-google-play@v1
         with:
@@ -93,5 +122,5 @@ jobs:
           changesNotSentForReview: ${{ secrets.DONT_SEND_CHANGES_FOR_REVIEW }}
 
       - name: Cleanup keystore
-        if: always() && env.KEYSTORE_FILE != ''
+        if: always() && env.HAS_KEYSTORE == 'true'
         run: rm -f "$KEYSTORE_FILE"

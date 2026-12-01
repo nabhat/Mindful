@@ -18,9 +18,10 @@ import android.os.IBinder
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import com.mindful.android.data.local.MindfulDatabase
+import com.mindful.android.data.local.entities.NotificationEntity
 import com.mindful.android.generics.ServiceBinder
 import com.mindful.android.generics.SmartCacheBox
-import com.mindful.android.helpers.storage.DriftDbHelper
 import com.mindful.android.helpers.storage.SharedPrefsHelper
 import com.mindful.android.models.Notification
 import com.mindful.android.models.NotificationSettings
@@ -133,7 +134,11 @@ class MindfulNotificationListenerService : NotificationListenerService() {
 
     private fun insertNotificationsToDb() {
         if (pendingNotifications.isEmpty()) return
-        val isSuccess = DriftDbHelper.insertNotifications(this, pendingNotifications)
+        val isSuccess = runCatching {
+            MindfulDatabase.getInstance(this)
+                .notificationDao()
+                .insertAll(pendingNotifications.map { NotificationEntity.fromModel(it) })
+        }.isSuccess
 
         // Clear list if inserted successfully
         if (isSuccess) pendingNotifications.clear()

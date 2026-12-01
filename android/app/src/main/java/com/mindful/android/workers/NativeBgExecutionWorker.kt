@@ -4,7 +4,14 @@ import android.content.Context
 import android.util.Log
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import com.mindful.android.MindfulCoreController
+import com.mindful.android.data.local.MindfulDatabase
+import com.mindful.android.data.repository.MindfulControllerSyncTarget
+import com.mindful.android.data.repository.NativeBackgroundSyncService
 import com.mindful.android.helpers.storage.SharedPrefsHelper
+import com.mindful.android.helpers.usages.AppsUsageHelper
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 enum class NativeBgTask(val taskId: String) {
     BOOT_OR_APP_UPDATE("onBootOrAppUpdate"),
@@ -18,7 +25,7 @@ enum class NativeBgTask(val taskId: String) {
 
 /**
  * Pure-Kotlin WorkManager worker replacing the former FlutterBgExecutionWorker.
- * Handles scheduled boot initialization and midnight usage/retention sync natively.
+ * Handles scheduled boot initialization and midnight usage/retention sync natively via Room.
  */
 class NativeBgExecutionWorker(
     private val context: Context,
@@ -40,16 +47,28 @@ class NativeBgExecutionWorker(
             return Result.success()
         }
 
+        val syncService = NativeBackgroundSyncService(
+            context = context,
+            database = MindfulDatabase.getInstance(context),
+        )
+
         return try {
             when (task) {
                 NativeBgTask.BOOT_OR_APP_UPDATE -> {
-                    Log.d(TAG, "doWork: Native boot/update initialization completed")
-                    // Room DB startup sync will be wired here in the Room migration step.
+                    val controller = MindfulCoreController(context.applicationContext)
+                    try {
+                        syncService.syncOnBootOrUpdate(MindfulControllerSyncTarget(controller))
+                        Log.d(TAG, "doWork: Native boot/update Room sync completed")
+                    } finally {
+                        controller.dispose()
+                    }
                 }
 
                 NativeBgTask.MIDNIGHT_RESET -> {
-                    Log.d(TAG, "doWork: Native midnight usage backup completed")
-                    // Room DB midnight retention cleanup & yesterday usage backup will be wired here.
+                    syncService.runMidnightReset { startMs, endMs ->
+                        fetchUsagesSynchronously(startMs, endMs)
+                    }
+                    Log.d(TAG, "doWork: Native midnight Room usage backup completed")
                 }
             }
             Result.success()
@@ -58,5 +77,21 @@ class NativeBgExecutionWorker(
             Log.e(TAG, "doWork: Failed to complete native background task '$rawTaskId'", e)
             Result.failure()
         }
+    }
+
+    private fun fetchUsagesSynchronously(startMs: Long, endMs: Long): List<Map<String, Any>> {
+        val latch = CountDownLatch(1)
+        var captured: List<Map<String, Any>> = emptyList()
+        AppsUsageHelper.getAppsUsageForInterval(
+            context = context,
+            startMsEpoch = startMs,
+            endMsEpoch = endMs,
+            onSuccess = { result ->
+                captured = result
+                latch.countDown()
+            },
+        )
+        latch.await(2, TimeUnit.MINUTES)
+        return captured
     }
 }
