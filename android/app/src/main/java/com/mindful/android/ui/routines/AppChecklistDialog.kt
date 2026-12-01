@@ -35,14 +35,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.mindful.android.models.AppInfoItem
 import com.mindful.android.ui.theme.MindfulActionButton
 import com.mindful.android.ui.theme.MindfulAppIcon
 import com.mindful.android.ui.theme.MindfulPillBadge
 import com.mindful.android.ui.theme.MindfulSearchField
-import com.mindful.android.ui.theme.MindfulTokens
+import com.mindful.android.ui.theme.OneUiBottomDialog
 
 @Composable
 internal fun AppChecklistDialog(
@@ -74,24 +72,12 @@ internal fun AppChecklistDialog(
         }
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 24.dp),
-            shape = RoundedCornerShape(MindfulTokens.FocusBlockRadius),
-            color = MaterialTheme.colorScheme.surfaceContainer,
+    OneUiBottomDialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Row(
+            Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
@@ -196,7 +182,6 @@ internal fun AppChecklistDialog(
                     onClick = onDismiss,
                     modifier = Modifier.fillMaxWidth(),
                 )
-            }
         }
     }
 }

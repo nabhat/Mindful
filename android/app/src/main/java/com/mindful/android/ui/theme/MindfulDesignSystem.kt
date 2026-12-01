@@ -10,6 +10,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -44,8 +47,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -61,11 +66,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -75,6 +83,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * Samsung One UI Design System tokens:
@@ -412,49 +421,44 @@ fun MindfulSegmentedTabs(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+            .padding(horizontal = 16.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            labels.forEachIndexed { index, label ->
-                val selected = index == selectedIndex
-                Surface(
-                    onClick = { onSelect(index) },
-                    modifier = Modifier.weight(1f),
-                    shape = CircleShape,
+        labels.forEachIndexed { index, label ->
+            val selected = index == selectedIndex
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { onSelect(index) }
+                    .padding(top = 8.dp, bottom = 6.dp, start = 6.dp, end = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     color = if (selected) {
-                        MaterialTheme.colorScheme.primary
+                        MaterialTheme.colorScheme.onBackground
                     } else {
-                        Color.Transparent
+                        MaterialTheme.colorScheme.onSurfaceVariant
                     },
-                ) {
-                    Box(
-                        modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Box(
+                    modifier = Modifier
+                        .width(if (selected) 26.dp else 0.dp)
+                        .height(3.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                        ),
+                )
             }
         }
     }
@@ -964,98 +968,265 @@ fun HardBlockConfirmDialog(
         SimpleDateFormat("EEE, MMM d 'at' HH:mm", Locale.getDefault()).format(Date(unlockAtMs))
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 24.dp),
-            shape = RoundedCornerShape(MindfulTokens.FocusBlockRadius),
-            color = MaterialTheme.colorScheme.surfaceContainer,
+    OneUiBottomDialog(onDismissRequest = onDismiss) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+            Icon(
+                imageVector = Icons.Rounded.Lock,
+                contentDescription = null,
+                tint = MindfulTokens.RoseRed,
+                modifier = Modifier.size(22.dp),
+            )
+            Text(
+                text = "Commit $safeDays-Day Hard Block?",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+
+        Text(
+            text = "$targetLabel will stay locked until $unlockDateText. Once started, this Hard Block cannot be shortened or removed early.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        if (!isAdminGranted) {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MindfulTokens.AmberYellow.copy(alpha = 0.14f),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Lock,
-                        contentDescription = null,
-                        tint = MindfulTokens.RoseRed,
-                        modifier = Modifier.size(22.dp),
-                    )
                     Text(
-                        text = "Commit $safeDays-Day Hard Block?",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
+                        text = "Device Admin is inactive. Enable it to block uninstalling Mindful while this Hard Block is active.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
-                }
-
-                Text(
-                    text = "$targetLabel will stay locked until $unlockDateText. Once started, this Hard Block cannot be shortened or removed early.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                if (!isAdminGranted) {
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = MindfulTokens.AmberYellow.copy(alpha = 0.14f),
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text(
-                                text = "Device Admin is inactive. Enable it to block uninstalling Mindful while this Hard Block is active.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            MindfulActionButton(
-                                text = "Enable Device Admin",
-                                onClick = onRequestAdmin,
-                                filled = false,
-                                accent = MindfulTokens.AmberYellow,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    }
-                } else {
-                    MindfulPillBadge(
-                        text = "Uninstall protection ready • Device Admin active",
-                        color = MindfulTokens.EmeraldGreen,
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
                     MindfulActionButton(
-                        text = "Cancel",
-                        onClick = onDismiss,
+                        text = "Enable Device Admin",
+                        onClick = onRequestAdmin,
                         filled = false,
-                        modifier = Modifier.weight(1f),
-                    )
-                    MindfulActionButton(
-                        text = "Lock ${safeDays}d",
-                        onClick = onConfirm,
-                        filled = true,
-                        accent = MindfulTokens.RoseRed,
-                        modifier = Modifier.weight(1f),
+                        accent = MindfulTokens.AmberYellow,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
+        } else {
+            MindfulPillBadge(
+                text = "Uninstall protection ready • Device Admin active",
+                color = MindfulTokens.EmeraldGreen,
+            )
         }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            MindfulActionButton(
+                text = "Cancel",
+                onClick = onDismiss,
+                filled = false,
+                modifier = Modifier.weight(1f),
+            )
+            MindfulActionButton(
+                text = "Lock ${safeDays}d",
+                onClick = onConfirm,
+                filled = true,
+                accent = MindfulTokens.RoseRed,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+/**
+ * Samsung One UI 64dp Master SwitchBar (`SwitchBarLayout`): bold tinted container when active
+ * positioned at the top of toggle-driven feature screens.
+ */
+@Composable
+fun OneUiSwitchBar(
+    title: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    accent: Color = MaterialTheme.colorScheme.primary,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val bgColor by animateColorAsState(
+        targetValue = if (checked) {
+            accent.copy(alpha = 0.20f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        animationSpec = tween(160),
+        label = "switchBarBg",
+    )
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .alpha(if (enabled) 1f else 0.55f)
+            .clip(RoundedCornerShape(MindfulTokens.FocusBlockRadius))
+            .clickable(enabled = enabled) { onCheckedChange(!checked) },
+        shape = RoundedCornerShape(MindfulTokens.FocusBlockRadius),
+        color = bgColor,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = if (checked) accent else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            MindfulToggle(
+                checked = checked,
+                enabled = enabled,
+                accent = accent,
+                onCheckedChange = onCheckedChange,
+            )
+        }
+    }
+}
+
+/**
+ * Samsung One UI bottom-anchored 26dp dialog keeping action buttons inside one-handed thumb reach.
+ */
+@Composable
+fun OneUiBottomDialog(
+    onDismissRequest: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismissRequest,
+                ),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 14.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
+                shape = RoundedCornerShape(MindfulTokens.FocusBlockRadius),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(22.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    content = content,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Samsung One UI thick-track SeekBar replacing Material You's split-track Slider.
+ */
+@Composable
+fun MindfulSeekBar(
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit,
+    steps: Int = 0,
+    enabled: Boolean = true,
+    accent: Color = MaterialTheme.colorScheme.primary,
+    modifier: Modifier = Modifier,
+) {
+    val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.001f)
+    val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
+    var trackWidthPx by remember { mutableIntStateOf(1) }
+
+    fun snapAndEmit(xPx: Float) {
+        val rawFraction = (xPx / trackWidthPx.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+        val snappedFraction = if (steps > 0) {
+            val segments = steps + 1
+            (rawFraction * segments).roundToInt().toFloat() / segments.toFloat()
+        } else {
+            rawFraction
+        }
+        onValueChange(valueRange.start + snappedFraction * span)
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(34.dp)
+            .alpha(if (enabled) 1f else 0.45f)
+            .onSizeChanged { trackWidthPx = it.width }
+            .pointerInput(enabled, steps, valueRange) {
+                if (enabled) {
+                    detectTapGestures { offset -> snapAndEmit(offset.x) }
+                }
+            }
+            .pointerInput(enabled, steps, valueRange) {
+                if (enabled) {
+                    detectHorizontalDragGestures { change, _ ->
+                        change.consume()
+                        snapAndEmit(change.position.x)
+                    }
+                }
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        ) {
+            if (fraction > 0f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(fraction)
+                        .height(8.dp)
+                        .clip(CircleShape)
+                        .background(accent),
+                )
+            }
+        }
+
+        val thumbPx = with(LocalDensity.current) { 20.dp.toPx() }
+        val thumbOffsetPx = (fraction * (trackWidthPx - thumbPx).coerceAtLeast(0f)).roundToInt()
+        Surface(
+            modifier = Modifier
+                .offset { IntOffset(thumbOffsetPx, 0) }
+                .size(20.dp),
+            shape = CircleShape,
+            color = Color.White,
+            border = BorderStroke(2.dp, accent),
+        ) {}
     }
 }
 

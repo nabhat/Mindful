@@ -12,10 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,6 +44,7 @@ import com.mindful.android.ui.theme.MindfulToggle
 import com.mindful.android.ui.theme.MindfulToggleRow
 import com.mindful.android.ui.theme.MindfulTokens
 import com.mindful.android.ui.theme.MindfulViewingHeader
+import com.mindful.android.ui.theme.OneUiBottomDialog
 import java.util.Locale
 
 @Composable
@@ -73,7 +72,7 @@ fun NotificationsSection(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         MindfulViewingHeader(
@@ -290,50 +289,53 @@ fun NotificationsSection(
     if (showNewScheduleDialog) {
         var label by remember { mutableStateOf("") }
         var todMinutes by remember { mutableIntStateOf(12 * 60) }
-        AlertDialog(
-            onDismissRequest = { showNewScheduleDialog = false },
-            title = { Text("New Batch Schedule") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MindfulTextField(
-                        value = label,
-                        onValueChange = { label = it },
-                        label = "Label",
-                        placeholder = "e.g. Lunch",
-                    )
-                    MindfulActionButton(
-                        text = "Time: ${formatMinutesOfDay(todMinutes)}",
-                        onClick = {
-                            TimePickerDialog(
-                                context,
-                                { _, hour, minute -> todMinutes = hour * 60 + minute },
-                                todMinutes / 60,
-                                todMinutes % 60,
-                                false,
-                            ).show()
-                        },
-                        filled = false,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
+        OneUiBottomDialog(onDismissRequest = { showNewScheduleDialog = false }) {
+            Text(
+                text = "New Batch Schedule",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            MindfulTextField(
+                value = label,
+                onValueChange = { label = it },
+                label = "Label",
+                placeholder = "e.g. Lunch",
+            )
+            MindfulActionButton(
+                text = "Time: ${formatMinutesOfDay(todMinutes)}",
+                onClick = {
+                    TimePickerDialog(
+                        context,
+                        { _, hour, minute -> todMinutes = hour * 60 + minute },
+                        todMinutes / 60,
+                        todMinutes % 60,
+                        false,
+                    ).show()
+                },
+                filled = false,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                MindfulActionButton(
+                    text = "Cancel",
+                    onClick = { showNewScheduleDialog = false },
+                    filled = false,
+                    modifier = Modifier.weight(1f),
+                )
+                MindfulActionButton(
+                    text = "Save",
                     enabled = label.isNotBlank(),
                     onClick = {
                         onAddSchedule(label, todMinutes, true)
                         showNewScheduleDialog = false
                     },
-                ) {
-                    Text("Save", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showNewScheduleDialog = false }) {
-                    Text("Cancel")
-                }
-            },
-        )
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
     }
 }
 

@@ -14,10 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,7 +40,7 @@ import com.mindful.android.ui.theme.MindfulListRow
 import com.mindful.android.ui.theme.MindfulSectionHeader
 import com.mindful.android.ui.theme.MindfulToggleRow
 import com.mindful.android.ui.theme.MindfulTokens
-import com.mindful.android.ui.theme.MindfulViewingHeader
+import com.mindful.android.ui.theme.OneUiBottomDialog
 
 @Composable
 fun SettingsSection(
@@ -128,7 +126,7 @@ fun SettingsSection(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         MindfulSectionHeader(
@@ -444,61 +442,74 @@ fun SettingsSection(
     }
 
     if (showResetConfirm) {
-        AlertDialog(
-            onDismissRequest = { showResetConfirm = false },
-            title = { Text("Reset All Data?") },
-            text = {
-                Text("This clears all per-app limits, groups, routines, parental controls, and preferences back to defaults.")
-            },
-            confirmButton = {
-                TextButton(
+        OneUiBottomDialog(onDismissRequest = { showResetConfirm = false }) {
+            Text(
+                text = "Reset All Data?",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = "This clears all per-app limits, groups, routines, parental controls, and preferences back to defaults.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                MindfulActionButton(
+                    text = "Cancel",
+                    onClick = { showResetConfirm = false },
+                    filled = false,
+                    modifier = Modifier.weight(1f),
+                )
+                MindfulActionButton(
+                    text = "Reset",
                     onClick = {
                         showResetConfirm = false
                         onResetAllData()
                     },
-                ) {
-                    Text("Reset", color = MindfulTokens.RoseRed, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showResetConfirm = false }) {
-                    Text("Cancel")
-                }
-            },
-        )
+                    accent = MindfulTokens.RoseRed,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
     }
 
     if (showChangelogDialog) {
-        AlertDialog(
-            onDismissRequest = { showChangelogDialog = false },
-            title = { Text("Mindful Changelogs") },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text("Native Compose & One UI", fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "• Pure Kotlin + Jetpack Compose + Room database\n" +
-                            "• Regain-style X-day app, website & setting Hard Blocks\n" +
-                            "• Samsung One UI Viewing/Interaction Focus Blocks\n" +
-                            "• Dynamic Device Admin uninstall protection during Hard Blocks",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    Text("v1.2.8", fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "• Quick Focus Tile & session reflection\n" +
-                            "• Notification batching schedules & thread open",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showChangelogDialog = false }) {
-                    Text("Close")
-                }
-            },
-        )
+        OneUiBottomDialog(onDismissRequest = { showChangelogDialog = false }) {
+            Text(
+                text = "Mindful Changelogs",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Native Compose & One UI", fontWeight = FontWeight.SemiBold)
+                Text(
+                    "• Pure Kotlin + Jetpack Compose + Room database\n" +
+                        "• Regain-style X-day app, website & setting Hard Blocks\n" +
+                        "• Samsung One UI CollapsingToolbar, SwitchBar & 26dp Focus Blocks\n" +
+                        "• Dynamic Device Admin uninstall protection during Hard Blocks",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text("v1.2.8", fontWeight = FontWeight.SemiBold)
+                Text(
+                    "• Quick Focus Tile & session reflection\n" +
+                        "• Notification batching schedules & thread open",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            MindfulActionButton(
+                text = "Close",
+                onClick = { showChangelogDialog = false },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 
     if (showExcludedPicker) {

@@ -13,11 +13,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -42,9 +39,11 @@ import com.mindful.android.ui.theme.MindfulChip
 import com.mindful.android.ui.theme.MindfulGroupedBlock
 import com.mindful.android.ui.theme.MindfulInsetDivider
 import com.mindful.android.ui.theme.MindfulPillBadge
+import com.mindful.android.ui.theme.MindfulSeekBar
 import com.mindful.android.ui.theme.MindfulTextField
 import com.mindful.android.ui.theme.MindfulTokens
 import com.mindful.android.ui.theme.MindfulViewingHeader
+import com.mindful.android.ui.theme.OneUiBottomDialog
 import com.mindful.android.utils.DateTimeUtils
 import kotlin.math.roundToInt
 
@@ -70,7 +69,7 @@ fun RestrictionGroupsSection(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         MindfulActionButton(
@@ -200,86 +199,97 @@ private fun GroupEditorDialog(
     var selectedApps by remember(initial) { mutableStateOf(initial.distractingApps.toSet()) }
     var showAppsPicker by remember { mutableStateOf(false) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial.id == 0) "Create Group" else "Edit Group") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (isTimerLocked || isActivePeriodLocked) {
-                    MindfulPillBadge(
-                        text = "Locked by Invincible Mode",
-                        color = MindfulTokens.RoseRed,
-                    )
-                }
-                MindfulTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = "Group Name",
-                    placeholder = "e.g. Social Media",
-                )
+    OneUiBottomDialog(onDismissRequest = onDismiss) {
+        Text(
+            text = if (initial.id == 0) "Create Group" else "Edit Group",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+        )
+        if (isTimerLocked || isActivePeriodLocked) {
+            MindfulPillBadge(
+                text = "Locked by Invincible Mode",
+                color = MindfulTokens.RoseRed,
+            )
+        }
+        MindfulTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = "Group Name",
+            placeholder = "e.g. Social Media",
+        )
 
-                Text(
-                    text = if (timerMinutes.roundToInt() == 0) {
-                        "Shared timer: Off"
-                    } else {
-                        "Shared timer: ${DateTimeUtils.minutesToTimeStr(timerMinutes.roundToInt())}"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Slider(
-                    value = timerMinutes,
-                    onValueChange = { if (!isTimerLocked) timerMinutes = it },
-                    enabled = !isTimerLocked,
-                    valueRange = 0f..240f,
-                    steps = 47,
-                )
+        Text(
+            text = if (timerMinutes.roundToInt() == 0) {
+                "Shared timer: Off"
+            } else {
+                "Shared timer: ${DateTimeUtils.minutesToTimeStr(timerMinutes.roundToInt())}"
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+        )
+        MindfulSeekBar(
+            value = timerMinutes,
+            onValueChange = { if (!isTimerLocked) timerMinutes = it },
+            enabled = !isTimerLocked,
+            valueRange = 0f..240f,
+            steps = 47,
+        )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    MindfulActionButton(
-                        text = "Start ${formatMinutesOfDay(startMin)}",
-                        onClick = {
-                            TimePickerDialog(
-                                context,
-                                { _, h, m -> startMin = h * 60 + m },
-                                startMin / 60,
-                                startMin % 60,
-                                false,
-                            ).show()
-                        },
-                        filled = false,
-                        enabled = !isActivePeriodLocked,
-                        modifier = Modifier.weight(1f),
-                    )
-                    MindfulActionButton(
-                        text = "End ${formatMinutesOfDay(endMin)}",
-                        onClick = {
-                            TimePickerDialog(
-                                context,
-                                { _, h, m -> endMin = h * 60 + m },
-                                endMin / 60,
-                                endMin % 60,
-                                false,
-                            ).show()
-                        },
-                        filled = false,
-                        enabled = !isActivePeriodLocked,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            MindfulActionButton(
+                text = "Start ${formatMinutesOfDay(startMin)}",
+                onClick = {
+                    TimePickerDialog(
+                        context,
+                        { _, h, m -> startMin = h * 60 + m },
+                        startMin / 60,
+                        startMin % 60,
+                        false,
+                    ).show()
+                },
+                filled = false,
+                enabled = !isActivePeriodLocked,
+                modifier = Modifier.weight(1f),
+            )
+            MindfulActionButton(
+                text = "End ${formatMinutesOfDay(endMin)}",
+                onClick = {
+                    TimePickerDialog(
+                        context,
+                        { _, h, m -> endMin = h * 60 + m },
+                        endMin / 60,
+                        endMin % 60,
+                        false,
+                    ).show()
+                },
+                filled = false,
+                enabled = !isActivePeriodLocked,
+                modifier = Modifier.weight(1f),
+            )
+        }
 
-                MindfulActionButton(
-                    text = "Select Apps (${selectedApps.size})",
-                    onClick = { showAppsPicker = true },
-                    filled = false,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
+        MindfulActionButton(
+            text = "Select Apps (${selectedApps.size})",
+            onClick = { showAppsPicker = true },
+            filled = false,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            MindfulActionButton(
+                text = "Cancel",
+                onClick = onDismiss,
+                filled = false,
+                modifier = Modifier.weight(1f),
+            )
+            MindfulActionButton(
+                text = "Save",
                 enabled = name.isNotBlank(),
                 onClick = {
                     onSave(
@@ -292,16 +302,10 @@ private fun GroupEditorDialog(
                         ),
                     )
                 },
-            ) {
-                Text("Save", fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        },
-    )
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
 
     if (showAppsPicker) {
         AppChecklistDialog(

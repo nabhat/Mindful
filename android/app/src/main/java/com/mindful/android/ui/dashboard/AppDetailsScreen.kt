@@ -16,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,6 +52,7 @@ import com.mindful.android.ui.theme.MindfulLinearBar
 import com.mindful.android.ui.theme.MindfulListRow
 import com.mindful.android.ui.theme.MindfulPillBadge
 import com.mindful.android.ui.theme.MindfulSectionHeader
+import com.mindful.android.ui.theme.MindfulSeekBar
 import com.mindful.android.ui.theme.MindfulToggleRow
 import com.mindful.android.ui.theme.MindfulTokens
 import com.mindful.android.utils.DateTimeUtils
@@ -119,7 +119,7 @@ fun AppDetailsScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         // --- One UI Viewing Header ---
@@ -276,7 +276,7 @@ fun AppDetailsScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
             )
-            Slider(
+            MindfulSeekBar(
                 value = timerMinutes,
                 onValueChange = {
                     if (!isTimerLocked && !app.isImpSysApp) {
@@ -298,7 +298,7 @@ fun AppDetailsScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
             )
-            Slider(
+            MindfulSeekBar(
                 value = launchLimit,
                 onValueChange = {
                     if (!isLaunchLimitLocked && !app.isImpSysApp) {

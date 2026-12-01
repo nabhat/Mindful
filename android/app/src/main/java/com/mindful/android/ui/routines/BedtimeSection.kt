@@ -35,6 +35,7 @@ import com.mindful.android.ui.theme.MindfulSectionHeader
 import com.mindful.android.ui.theme.MindfulToggleRow
 import com.mindful.android.ui.theme.MindfulTokens
 import com.mindful.android.ui.theme.MindfulViewingHeader
+import com.mindful.android.ui.theme.OneUiSwitchBar
 import com.mindful.android.utils.DateTimeUtils
 
 private val DAY_LABELS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
@@ -59,7 +60,7 @@ fun BedtimeSection(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         MindfulViewingHeader(
@@ -86,15 +87,13 @@ fun BedtimeSection(
         }
 
         MindfulSectionHeader(title = "Schedule")
+        OneUiSwitchBar(
+            title = if (state.schedule.isScheduleOn) "Bedtime Schedule On" else "Bedtime Schedule Off",
+            checked = state.schedule.isScheduleOn,
+            enabled = !isBedtimeLocked,
+            onCheckedChange = onSetScheduleEnabled,
+        )
         MindfulGroupedBlock {
-            MindfulToggleRow(
-                title = "Enable Bedtime Schedule",
-                subtitle = DateTimeUtils.minutesToTimeStr(state.schedule.scheduleDurationInMins),
-                checked = state.schedule.isScheduleOn,
-                enabled = !isBedtimeLocked,
-                onCheckedChange = onSetScheduleEnabled,
-            )
-            MindfulInsetDivider()
             MindfulListRow(
                 title = "Start Time",
                 trailingText = formatMinutesOfDay(state.schedule.scheduleStartTime),

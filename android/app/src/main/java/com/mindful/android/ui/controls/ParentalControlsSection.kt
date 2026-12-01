@@ -38,7 +38,7 @@ import com.mindful.android.ui.theme.MindfulPillBadge
 import com.mindful.android.ui.theme.MindfulSectionHeader
 import com.mindful.android.ui.theme.MindfulToggleRow
 import com.mindful.android.ui.theme.MindfulTokens
-import com.mindful.android.ui.theme.MindfulViewingHeader
+import com.mindful.android.ui.theme.OneUiSwitchBar
 
 @Composable
 fun ParentalControlsSection(
@@ -73,7 +73,7 @@ fun ParentalControlsSection(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         MindfulSectionHeader(
@@ -196,19 +196,17 @@ fun ParentalControlsSection(
         }
 
         MindfulSectionHeader(title = "Invincible Mode")
+        OneUiSwitchBar(
+            title = if (controls.isInvincibleModeOn) "Invincible Mode On" else "Invincible Mode Off",
+            checked = controls.isInvincibleModeOn,
+            enabled = !(controls.isInvincibleModeOn && isParentalSettingsLocked),
+            onCheckedChange = {
+                if (!(controls.isInvincibleModeOn && isParentalSettingsLocked)) {
+                    onToggleInvincibleMode()
+                }
+            },
+        )
         MindfulGroupedBlock {
-            MindfulToggleRow(
-                title = "Invincible Mode",
-                subtitle = "Lock restriction edits outside daily 10m window",
-                checked = controls.isInvincibleModeOn,
-                enabled = !(controls.isInvincibleModeOn && isParentalSettingsLocked),
-                onCheckedChange = {
-                    if (!(controls.isInvincibleModeOn && isParentalSettingsLocked)) {
-                        onToggleInvincibleMode()
-                    }
-                },
-            )
-            MindfulInsetDivider()
             MindfulListRow(
                 title = "Invincible Window (10m)",
                 subtitle = "Daily window when locked limits become editable",

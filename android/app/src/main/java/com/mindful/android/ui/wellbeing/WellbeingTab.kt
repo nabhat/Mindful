@@ -11,10 +11,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -47,6 +45,8 @@ import com.mindful.android.ui.theme.MindfulTextField
 import com.mindful.android.ui.theme.MindfulToggleRow
 import com.mindful.android.ui.theme.MindfulTokens
 import com.mindful.android.ui.theme.MindfulViewingHeader
+import com.mindful.android.ui.theme.OneUiBottomDialog
+import com.mindful.android.ui.theme.OneUiSwitchBar
 import com.mindful.android.utils.DateTimeUtils
 
 private sealed interface PendingWellbeingHardBlock {
@@ -98,7 +98,7 @@ fun WellbeingTab(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         MindfulSegmentedTabs(
@@ -172,29 +172,39 @@ fun WellbeingTab(
     }
 
     pendingNsfwHost?.let { candidate ->
-        AlertDialog(
-            onDismissRequest = { pendingNsfwHost = null },
-            title = { Text("Mark Website as NSFW?") },
-            text = {
-                Text("Custom NSFW websites cannot be removed once added. Block \"$candidate\" permanently?")
-            },
-            confirmButton = {
-                TextButton(
+        OneUiBottomDialog(onDismissRequest = { pendingNsfwHost = null }) {
+            Text(
+                text = "Mark Website as NSFW?",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = "Custom NSFW websites cannot be removed once added. Block \"$candidate\" permanently?",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                MindfulActionButton(
+                    text = "Cancel",
+                    onClick = { pendingNsfwHost = null },
+                    filled = false,
+                    modifier = Modifier.weight(1f),
+                )
+                MindfulActionButton(
+                    text = "Block Permanently",
                     onClick = {
                         onAddWebsite(candidate, true, 0)
                         urlInput = ""
                         pendingNsfwHost = null
                     },
-                ) {
-                    Text("Block Anyway", color = MindfulTokens.RoseRed, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingNsfwHost = null }) {
-                    Text("Cancel")
-                }
-            },
-        )
+                    accent = MindfulTokens.RoseRed,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
     }
 }
 
@@ -310,34 +320,28 @@ private fun WebsitesBlockingSection(
     )
 
     MindfulSectionHeader(title = "Adult Filter")
-    MindfulGroupedBlock {
-        MindfulToggleRow(
-            title = "Block Adult / NSFW Sites",
-            subtitle = if (isNsfwHardLocked) {
-                "Locked • ${HardBlockPolicy.formatRemaining(state.wellbeing.nsfwHardBlockUntilMs)}"
+    OneUiSwitchBar(
+        title = if (state.wellbeing.blockNsfwSites) {
+            if (isNsfwHardLocked) {
+                "Adult Filter On • ${HardBlockPolicy.formatRemaining(state.wellbeing.nsfwHardBlockUntilMs)}"
             } else {
-                "Filters built-in & custom adult domains"
-            },
-            checked = state.wellbeing.blockNsfwSites,
-            enabled = !nsfwSwitchDisabled,
-            onCheckedChange = { if (!nsfwSwitchDisabled) onToggleBlockNsfwSites() },
-        )
-        if (!isNsfwHardLocked) {
-            MindfulInsetDivider()
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
-            ) {
-                MindfulActionButton(
-                    text = "Hard-Lock NSFW Filter (7 Days)",
-                    onClick = { onLockNsfwForDays(7) },
-                    filled = false,
-                    accent = MindfulTokens.RoseRed,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                "Adult Filter On"
             }
-        }
+        } else {
+            "Adult Filter Off"
+        },
+        checked = state.wellbeing.blockNsfwSites,
+        enabled = !nsfwSwitchDisabled,
+        onCheckedChange = { if (!nsfwSwitchDisabled) onToggleBlockNsfwSites() },
+    )
+    if (!isNsfwHardLocked) {
+        MindfulActionButton(
+            text = "Hard-Lock NSFW Filter (7 Days)",
+            onClick = { onLockNsfwForDays(7) },
+            filled = false,
+            accent = MindfulTokens.RoseRed,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 
     MindfulSectionHeader(title = "Add Blocked Website")
