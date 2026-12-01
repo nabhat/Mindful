@@ -34,7 +34,6 @@ import com.mindful.android.helpers.storage.SharedPrefsHelper
 import com.mindful.android.models.Notification
 import com.mindful.android.receivers.DeviceAdminReceiver
 import com.mindful.android.services.quickTiles.FocusQuickTileService
-import io.flutter.plugin.common.MethodChannel
 import java.util.Locale
 
 
@@ -126,11 +125,12 @@ object NewActivitiesLaunchHelper {
 
 
     /**
-     * Prompts the user for to add the quick focus tile.
+     * Prompts the user to add the quick focus tile.
      *
      * @param context The context to use for launching the activity.
+     * @param onResult Callback invoked with true if the tile was added, false otherwise.
      */
-    fun promptForQuickFocusTile(context: Context, result: MethodChannel.Result) {
+    fun promptForQuickFocusTile(context: Context, onResult: (Boolean) -> Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             try {
                 val statusBarManager = context.getSystemService(StatusBarManager::class.java)
@@ -140,13 +140,13 @@ object NewActivitiesLaunchHelper {
                     Icon.createWithResource(context, R.drawable.ic_focus_mode),
                     context.mainExecutor
                 ) {
-                    result.success(it == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED)
+                    onResult(it == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED)
                 }
             } catch (e: Exception) {
-                result.success(false)
+                onResult(false)
             }
         } else {
-            result.success(false)
+            onResult(false)
         }
     }
 

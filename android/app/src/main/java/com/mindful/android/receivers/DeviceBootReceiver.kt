@@ -23,8 +23,9 @@ import androidx.work.WorkManager
 import com.mindful.android.helpers.AlarmTasksSchedulingHelper
 import com.mindful.android.helpers.device.NotificationHelper
 import com.mindful.android.helpers.storage.SharedPrefsHelper
-import com.mindful.android.workers.FlutterBgExecutionWorker
-import com.mindful.android.workers.FlutterBgExecutionWorker.Companion.FLUTTER_TASK_ID
+import com.mindful.android.workers.NativeBgExecutionWorker
+import com.mindful.android.workers.NativeBgExecutionWorker.Companion.KEY_TASK_ID
+import com.mindful.android.workers.NativeBgExecutionWorker.Companion.TASK_BOOT_OR_APP_UPDATE
 
 /**
  * BroadcastReceiver that listens for device boot and package replacement events
@@ -52,14 +53,14 @@ class DeviceBootReceiver : BroadcastReceiver() {
                     // Reschedule midnight reset task
                     AlarmTasksSchedulingHelper.scheduleMidnightResetTask(context, false)
 
-                    // Queue a one-time work request to execute BootWorker tasks
+                    // Queue a one-time work request to execute native boot tasks
                     WorkManager.getInstance(context).enqueueUniqueWork(
                         TAG, ExistingWorkPolicy.KEEP,
                         OneTimeWorkRequest
-                            .Builder(FlutterBgExecutionWorker::class.java)
+                            .Builder(NativeBgExecutionWorker::class.java)
                             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                             .setInputData(
-                                Data.Builder().putString(FLUTTER_TASK_ID, "onBootOrAppUpdate")
+                                Data.Builder().putString(KEY_TASK_ID, TASK_BOOT_OR_APP_UPDATE)
                                     .build()
                             ).build()
                     )

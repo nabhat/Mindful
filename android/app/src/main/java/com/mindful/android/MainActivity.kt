@@ -13,26 +13,23 @@ package com.mindful.android
 
 import android.content.Intent
 import android.os.Bundle
+import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
 import com.mindful.android.helpers.AlarmTasksSchedulingHelper.scheduleMidnightResetTask
 import com.mindful.android.helpers.device.NotificationHelper
 import com.mindful.android.helpers.storage.SharedPrefsHelper
-import io.flutter.embedding.android.FlutterFragmentActivity
-import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.plugin.common.MethodChannel
+import com.mindful.android.ui.MindfulNativeApp
 
-class MainActivity : FlutterFragmentActivity() {
-    private lateinit var fgMethodCallHandler: FgMethodCallHandler
+class MainActivity : AppCompatActivity() {
+    private lateinit var coreController: MindfulCoreController
     private lateinit var vpnPermissionLauncher: ActivityResultLauncher<Intent>
 
     override fun onCreate(savedInstanceState: Bundle?) {
-
         // Store uncaught exceptions
         Thread.setDefaultUncaughtExceptionHandler { _: Thread?, exception: Throwable ->
-            SharedPrefsHelper.insertCrashLogToPrefs(
-                this, exception
-            )
+            SharedPrefsHelper.insertCrashLogToPrefs(this, exception)
         }
 
         // Register notification channels
@@ -43,8 +40,8 @@ class MainActivity : FlutterFragmentActivity() {
             ActivityResultContracts.StartActivityForResult()
         ) { }
 
-        // initialize method channel and bind to services
-        fgMethodCallHandler = FgMethodCallHandler(
+        // Initialize native core controller and bind to services
+        coreController = MindfulCoreController(
             context = this,
             activity = this,
             vpnPermLauncher = vpnPermissionLauncher
@@ -52,29 +49,22 @@ class MainActivity : FlutterFragmentActivity() {
 
         // Schedule midnight 12 task if already not scheduled
         scheduleMidnightResetTask(this, true)
+
         super.onCreate(savedInstanceState)
-    }
 
-
-    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
-        val methodChannel = MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            AppConstants.FLUTTER_METHOD_CHANNEL_FG
-        )
-        methodChannel.setMethodCallHandler(fgMethodCallHandler)
-
-        // Get the self start status
-        val isSelfStart =
+        val isSelfRestart =
             intent.getBooleanExtra(AppConstants.INTENT_EXTRA_IS_SELF_RESTART, false)
 
-        // Update self start status on flutter side
-        methodChannel.invokeMethod("updateSelfStartStatus", isSelfStart)
-        super.configureFlutterEngine(flutterEngine)
+        setContent {
+            MindfulNativeApp(
+                controller = coreController,
+                isSelfRestart = isSelfRestart,
+            )
+        }
     }
 
-
     override fun onDestroy() {
-        fgMethodCallHandler.dispose()
+        coreController.dispose()
         super.onDestroy()
     }
 
